@@ -1365,10 +1365,13 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 27;
+const APP_VERSION = 28;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:28, datum:'29.11.2026', punkte:[
+    'Bewertungsbogen: „Excel für Zweitkorrektur“ erstellt eine Excel-Datei (ohne Makros). Der Zweitkorrektor sieht deine Punkte und Texte in Rot und trägt seine in die grünen Felder ein. Summen und Teilaufgaben rechnen sich in Excel selbst.',
+    '„Zweitkorrektur importieren …“ liest die ausgefüllte Datei wieder ein. Vorher siehst du, was sich ändert; deine eigenen Eintragungen bleiben unverändert.']},
   {v:27, datum:'29.11.2026', punkte:[
     'Leistungsnachweise mit Bewertungsbogen: Mit dem Häkchen „Eigener Text je Teilaufgabe“ bekommt jede Teilaufgabe im Bogen ein Textfeld. Der Text steht im Wortgutachten (und im Ausdruck) über den Textbausteinen, in der Farbe des Korrektors (Erstkorrektor rot, Zweitkorrektor grün).']},
   {v:26, datum:'26.11.2026', punkte:[
@@ -1802,7 +1805,7 @@ function zeigeNwEditor(){
       <button class="klein" data-aktion="aufgabePlus">+ Aufgabe</button><button class="klein" data-aktion="aufgabeMinus" ${n.aufgaben.length<=1?'disabled':''}>− Aufgabe</button>
       ${!(be>0)?'<span class="muted klein">Trage zuerst in der grauen Zeile die BE pro Aufgabe ein.</span>':''}</div>`;
   }
-  if(n.modus==='bogen'){ bogenInit(n); h+=bogenEinstellungenHTML(n)+`</div>`+bogenTabelleHTML(k,n); ed.innerHTML=h.replace('data-aktion="druckNachweis">Drucken</button>','data-aktion="druckNachweis">Liste drucken</button><button class="klein" data-aktion="bogenAlleDrucken">Alle Bögen drucken</button>'); zeigeNwSeite(); return; }
+  if(n.modus==='bogen'){ bogenInit(n); h+=bogenEinstellungenHTML(n)+`</div>`+bogenTabelleHTML(k,n); ed.innerHTML=h.replace('data-aktion="druckNachweis">Drucken</button>','data-aktion="druckNachweis">Liste drucken</button><button class="klein" data-aktion="bogenAlleDrucken">Alle Bögen drucken</button><button class="klein" data-aktion="zkExport" title="Excel-Datei, in die ein Zweitkorrektor ohne Notenliste seine Punkte einträgt">Excel für Zweitkorrektur</button><button class="klein" data-aktion="zkImport">Zweitkorrektur importieren …</button>'); zeigeNwSeite(); return; }
   if(n.modus==='direkt') h+=`<p class="klein" style="margin:12px 0 0">Nur Endnote eintragen: Trage pro Schüler nur die Gesamtnote in Notenpunkten (0–15) ein.</p>`;
   h+=`</div><div id="nwInhalt"${n.modus==='direkt'?' style="grid-template-columns:1fr"':''}><div class="tabWrap"><table class="raster" id="tabNw"><thead><tr><th class="name">Name</th>`;
   if(n.modus==='aufgaben'){
@@ -2194,6 +2197,216 @@ function bogenAlleDrucken(){
   const sch=nwSchueler(k,n).filter(s=>C.bogenKorrektor(n,s.id,'e').irgend);
   if(!sch.length){ toast('Noch keine Bögen ausgefüllt.'); return; }
   drucken(sch.map((s,i)=>`<div style="${i?'break-before:page;':''}">${bogenDruckHTML(k,n,s.id)}</div>`).join(''));
+}
+
+/* ---- Zweitkorrektur per Excel (.xlsx ohne Makros) ---- */
+// Export: Erstkorrektur rot und gesperrt, Zweitkorrektur grün zum Ausfüllen, Summen als Formeln.
+// Zeile 3 (ausgeblendet) enthält Schlüssel je Spalte; Spalte A (ausgeblendet) die Schüler-ID → sicherer Re-Import.
+const ZK_ZEILE_SCHLUESSEL = 3, ZK_ERSTE_ZEILE = 7;
+function xe(t){ return String(t==null?'':t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function spalte(i){ let s=''; i++; while(i>0){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; }
+const CRC_TAB=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=CRC_TAB[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+// ZIP ohne Kompression (genügt für Excel, Numbers, LibreOffice)
+function zipErstellen(dateien){
+  const enc=new TextEncoder(), teile=[], zentral=[]; let pos=0;
+  const u16=(v)=>[v&255,(v>>>8)&255], u32=(v)=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+  dateien.forEach(([name,text])=>{
+    const n=enc.encode(name), d=enc.encode(text), c=crc32(d);
+    const kopf=[...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(n.length),...u16(0)];
+    teile.push(new Uint8Array(kopf), n, d);
+    zentral.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(n.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(pos)]), n);
+    pos+=kopf.length+n.length+d.length;
+  });
+  const zLen=zentral.reduce((a,x)=>a+x.length,0);
+  const ende=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(dateien.length),...u16(dateien.length),...u32(zLen),...u32(pos),...u16(0)]);
+  return new Blob([...teile,...zentral,ende],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const ZK_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="8"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FFC00000"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF006600"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFC00000"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF006600"/><name val="Calibri"/></font></fonts>
+<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3EFEF"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2F0D9"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="14">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="1" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="1" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" applyProtection="1"><alignment horizontal="center"/><protection locked="0"/></xf>
+<xf numFmtId="2" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="1" fontId="1" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="49" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1" applyProtection="1"><alignment vertical="top" wrapText="1"/><protection locked="0"/></xf>
+<xf numFmtId="0" fontId="6" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="7" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Standard" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+const ZS={titel:1,hinweis:2,kopf:3,e:4,z:5,formel:6,name:7,nr:8,np:9,te:10,tz:11,kopfE:12,kopfZ:13};
+function zkExportDatei(k,n){
+  const b=n.bogen, sch=nwSchueler(k,n), A_=b.anz, gew=b.gew;
+  // Spaltenplan
+  const sp=[{key:'id',w:4,hidden:true},{key:'nr',w:5},{key:'name',w:26}];
+  for(let a=0;a<A_;a++){ for(let c=0;c<3;c++){ sp.push({key:`e:${a}:${c}`,w:7,a,c,w_:'e'}); sp.push({key:`z:${a}:${c}`,w:7,a,c,w_:'z'}); }
+    sp.push({key:`se:${a}`,w:8,a},{key:`sz:${a}`,w:8,a},{key:`ae:${a}`,w:9,a},{key:`az:${a}`,w:9,a}); }
+  sp.push({key:'ge',w:9},{key:'gz',w:9},{key:'np',w:11});
+  for(let a=0;a<A_;a++) sp.push({key:`te:${a}`,w:38,a},{key:`tz:${a}`,w:38,a});
+  const col={}; sp.forEach((s,i)=>col[s.key]=spalte(i));
+  const rows=[], merges=[], valid=[], tvalid=[];
+  const cell=(ref,st,inhalt)=>`<c r="${ref}" s="${st}"${inhalt||''}`;
+  const txt=(ref,st,t)=>t===''||t==null?`<c r="${ref}" s="${st}"/>`:`<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(t)}</t></is></c>`;
+  const num=(ref,st,v)=>v==null||v===''?`<c r="${ref}" s="${st}"/>`:`<c r="${ref}" s="${st}"><v>${v}</v></c>`;
+  const frm=(ref,st,f)=>`<c r="${ref}" s="${st}"><f>${xe(f)}</f></c>`;
+  const letzte=spalte(sp.length-1);
+  // Zeile 1–2: Titel, Hinweis
+  rows.push(`<row r="1" ht="22" customHeight="1">${txt('A1',ZS.titel,'')}${txt('B1',ZS.titel,`Zweitkorrektur: ${nwTitel(k,n)} · ${k.klasse} · ${k.fach}${n.geschrieben?' · geschrieben am '+datumText(n.geschrieben):''}`)}</row>`);
+  rows.push(`<row r="2">${txt('B2',ZS.hinweis,'Bitte nur die grünen Felder ausfüllen: Punkte des 2. Korrektors (ganze Zahlen 0–15) und bei Bedarf eigener Text. Rot = Erstkorrektur. Summen rechnen sich selbst. Die Datei danach unverändert zurückgeben (Namen und Aufbau nicht ändern).')}</row>`);
+  // Zeile 3: Schlüssel (ausgeblendet)
+  rows.push(`<row r="3" hidden="1">${sp.map((s,i)=>txt(spalte(i)+'3',0,i===0?`NOTENLISTE-ZK|${n.id}|${A.nt?'nt':'ht'}`:s.key)).join('')}</row>`);
+  // Zeile 4–6: Kopf
+  const r4=[], r5=[], r6=[];
+  sp.forEach((s,i)=>{ const L=spalte(i); r4.push(txt(L+'4',ZS.kopf,'')); r5.push(txt(L+'5',ZS.kopf,'')); r6.push(txt(L+'6',ZS.kopf,'')); });
+  const setze=(arr,i,ref,st,t)=>{ arr[i]=txt(ref,st,t); };
+  const idx=key=>sp.findIndex(s=>s.key===key);
+  setze(r4,1,'B4',ZS.kopf,'Nr.'); setze(r4,2,'C4',ZS.kopf,'Name'); merges.push('B4:B6','C4:C6');
+  for(let a=0;a<A_;a++){
+    const i0=idx(`e:${a}:0`), i1=idx(`az:${a}`);
+    setze(r4,i0,spalte(i0)+'4',ZS.kopf,`Teilaufgabe ${a+1} (${fmt(gew[a])} %)`); merges.push(`${spalte(i0)}4:${spalte(i1)}4`);
+    BOGEN_KRIT.forEach((kr,c)=>{ const j=idx(`e:${a}:${c}`); setze(r5,j,spalte(j)+'5',ZS.kopf,`${kr.name.replace(/^\d+\.\s*/,'')} (${kr.gew} %)`); merges.push(`${spalte(j)}5:${spalte(j+1)}5`);
+      setze(r6,j,spalte(j)+'6',ZS.kopfE,'1. Korr.'); setze(r6,j+1,spalte(j+1)+'6',ZS.kopfZ,'2. Korr.'); });
+    const js=idx(`se:${a}`), ja=idx(`ae:${a}`);
+    setze(r5,js,spalte(js)+'5',ZS.kopf,'Summe'); merges.push(`${spalte(js)}5:${spalte(js+1)}5`);
+    setze(r5,ja,spalte(ja)+'5',ZS.kopf,`Teilaufgabe × ${fmt(gew[a])} %`); merges.push(`${spalte(ja)}5:${spalte(ja+1)}5`);
+    [js,ja].forEach(j=>{ setze(r6,j,spalte(j)+'6',ZS.kopfE,'1. Korr.'); setze(r6,j+1,spalte(j+1)+'6',ZS.kopfZ,'2. Korr.'); });
+  }
+  const jg=idx('ge'); setze(r4,jg,spalte(jg)+'4',ZS.kopf,'Gesamt'); merges.push(`${spalte(jg)}4:${spalte(jg+2)}4`);
+  setze(r5,jg,spalte(jg)+'5',ZS.kopf,'Punkte'); merges.push(`${spalte(jg)}5:${spalte(jg+1)}5`);
+  setze(r6,jg,spalte(jg)+'6',ZS.kopfE,'1. Korr.'); setze(r6,jg+1,spalte(jg+1)+'6',ZS.kopfZ,'2. Korr.');
+  setze(r5,jg+2,spalte(jg+2)+'5',ZS.kopf,'Notenpunkte'); setze(r6,jg+2,spalte(jg+2)+'6',ZS.kopf,'(1. Korr.)');
+  for(let a=0;a<A_;a++){ const j=idx(`te:${a}`);
+    setze(r4,j,spalte(j)+'4',ZS.kopf,`Eigener Text zu Teilaufgabe ${a+1}`); merges.push(`${spalte(j)}4:${spalte(j+1)}5`);
+    setze(r6,j,spalte(j)+'6',ZS.kopfE,'1. Korrektor'); setze(r6,j+1,spalte(j+1)+'6',ZS.kopfZ,'2. Korrektor'); }
+  rows.push(`<row r="4" ht="20" customHeight="1">${r4.join('')}</row>`,`<row r="5" ht="50" customHeight="1">${r5.join('')}</row>`,`<row r="6">${r6.join('')}</row>`);
+  // Schülerzeilen
+  sch.forEach((s,i)=>{
+    const R=ZK_ERSTE_ZEILE+i, bw=n.bw[s.id]||{}, t=(bw.t&&!Array.isArray(bw.t))?bw.t:{};
+    const c=sp.map((x,j)=>{ const ref=spalte(j)+R, K=x.key;
+      if(K==='id') return txt(ref,0,s.id);
+      if(K==='nr') return num(ref,ZS.nr,i+1);
+      if(K==='name') return txt(ref,ZS.name,`${s.nn}, ${s.vn}`);
+      let m;
+      if(m=K.match(/^([ez]):(\d):(\d)$/)){ const v=(((bw[m[1]]||[])[+m[2]])||[])[+m[3]]; return num(ref,m[1]==='e'?ZS.e:ZS.z,C.istZahl(v)?v:null); }
+      if(m=K.match(/^s([ez]):(\d)$/)){ const w=m[1], a=+m[2], z=[0,1,2].map(cc=>col[`${w}:${a}:${cc}`]+R);
+        return frm(ref,ZS.formel,`IF(COUNT(${z.join(',')})=3,${BOGEN_KRIT[0].gew/100}*${z[0]}+${BOGEN_KRIT[1].gew/100}*${z[1]}+${BOGEN_KRIT[2].gew/100}*${z[2]},"")`); }
+      if(m=K.match(/^a([ez]):(\d)$/)){ const S=col[`s${m[1]}:${m[2]}`]+R; return frm(ref,ZS.formel,`IF(${S}="","",${S}*${Number(gew[+m[2]])||0}/100)`); }
+      if(m=K.match(/^g([ez])$/)){ const z=Array.from({length:A_},(_,a)=>col[`a${m[1]}:${a}`]+R); return frm(ref,ZS.formel,`IF(COUNT(${z.join(',')})=${A_},SUM(${z.join(',')}),"")`); }
+      if(K==='np'){ const G=col.ge+R; return frm(ref,ZS.np,`IF(${G}="","",MAX(0,MIN(15,ROUND(${G},0))))`); }
+      if(m=K.match(/^t([ez]):(\d)$/)){ return txt(ref,m[1]==='e'?ZS.te:ZS.tz,((t[m[1]]||[])[+m[2]])||''); }
+      return '';
+    }).join('');
+    rows.push(`<row r="${R}">${c}</row>`);
+  });
+  const L=ZK_ERSTE_ZEILE+Math.max(0,sch.length-1);
+  sp.forEach(x=>{ if(/^z:/.test(x.key)) valid.push(`${col[x.key]}${ZK_ERSTE_ZEILE}:${col[x.key]}${L}`); if(/^tz:/.test(x.key)) tvalid.push(`${col[x.key]}${ZK_ERSTE_ZEILE}:${col[x.key]}${L}`); });
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<dimension ref="A1:${letzte}${L}"/>
+<sheetViews><sheetView workbookViewId="0" zoomScale="100"><pane xSplit="3" ySplit="6" topLeftCell="D7" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="${col['z:0:0']}7" sqref="${col['z:0:0']}7"/></sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/>
+<cols>${sp.map((s,i)=>`<col min="${i+1}" max="${i+1}" width="${s.w}" customWidth="1"${s.hidden?' hidden="1"':''}/>`).join('')}</cols>
+<sheetData>${rows.join('')}</sheetData>
+<sheetProtection sheet="1" objects="1" scenarios="1" formatColumns="0" formatRows="0"/>
+<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>
+<dataValidations count="1"><dataValidation type="whole" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Ungültige Punktzahl" error="Bitte eine ganze Zahl von 0 bis 15 eintragen." promptTitle="2. Korrektor" prompt="Punkte 0–15" sqref="${valid.join(' ')}"><formula1>0</formula1><formula2>15</formula2></dataValidation></dataValidations>
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
+<pageSetup paperSize="9" orientation="landscape" scale="80"/>
+</worksheet>`;
+  const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Zweitkorrektur" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">Zweitkorrektur!$A:$C,Zweitkorrektur!$4:$6</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+  return zipErstellen([
+    ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',wb],
+    ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/worksheets/sheet1.xml',sheet],
+    ['xl/styles.xml',ZK_STYLES]
+  ]);
+}
+async function zkExport(){
+  const k=kurs(), n=k&&aktNw(k); if(!n || n.modus!=='bogen') return;
+  if(!n.bogen.zweit){
+    if(!(await frage('Zweitkorrektur einschalten?', 'Für diesen Leistungsnachweis ist die Zweitkorrektur noch ausgeschaltet. Sie wird eingeschaltet, damit du die Punkte des Zweitkorrektors später importieren kannst.', 'Einschalten und exportieren'))) return;
+    n.bogen.zweit=true; geaendert(); zeigeNwEditor(); zeigeNachweise();
+  }
+  if(!nwSchueler(k,n).length){ toast('Keine Schüler in diesem Leistungsnachweis.'); return; }
+  const blob=zkExportDatei(k,n);
+  const name=`Zweitkorrektur_${k.klasse}_${nwTitel(k,n)}${A.nt?'_Nachtermin':''}.xlsx`.replace(/[\\/:*?"<>|]+/g,'_').replace(/\s+/g,'_');
+  const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),3000);
+  toast(`„${name}“ wird heruntergeladen. Grüne Felder sind für den Zweitkorrektor.`);
+}
+async function zkImport(){
+  const k=kurs(), n=k&&aktNw(k); if(!n || n.modus!=='bogen') return;
+  const f=await dateiWaehlen('.xlsx,.xls,.ods,.numbers,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); if(!f) return;
+  let wb; try{ wb=XLSX.read(await f.arrayBuffer(), {type:'array'}); }catch(e){ return dialog('Datei nicht lesbar', 'Die Datei konnte nicht als Excel-Tabelle gelesen werden.\n\n'+String(e.message||e)); }
+  // Blatt mit Schlüsselzeile suchen
+  let rows=null, kz=-1;
+  for(const name of wb.SheetNames){ const r=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1, raw:true, defval:null, blankrows:true});
+    const i=r.findIndex(z=>z && typeof z[0]==='string' && z[0].startsWith('NOTENLISTE-ZK|')); if(i>=0){ rows=r; kz=i; break; } }
+  if(!rows) return dialog('Keine Zweitkorrektur-Datei', 'In dieser Datei fehlen die Kennzeichnungen der Notenliste. Importieren kannst du nur Dateien, die du mit „Excel für Zweitkorrektur“ exportiert hast.');
+  const keys=rows[kz], [,nwId,termin]=String(keys[0]).split('|');
+  if(nwId!==n.id || (termin==='nt')!==!!A.nt){
+    const ok=await frage('Anderer Leistungsnachweis?', `Die Datei wurde für einen anderen Leistungsnachweis${termin==='nt'?' (Nachtermin)':''} exportiert als den, der gerade offen ist (${nwTitel(k,n)}${A.nt?', Nachtermin':''}).\n\nTrotzdem hier importieren?`, 'Trotzdem importieren', 'Abbrechen', true);
+    if(!ok) return;
+  }
+  const sch=nwSchueler(k,n), byId=new Map(sch.map(s=>[s.id,s]));
+  const neu=[], fehler=[], fremd=[]; let anzNeu=0, anzGeaendert=0, anzGeloescht=0, anzText=0, schuelerMit=new Set();
+  const krit=c=>BOGEN_KRIT[c]?BOGEN_KRIT[c].name.replace(/^\d+\.\s*/,''):'?';
+  for(let r=kz+1;r<rows.length;r++){
+    const z=rows[r]; if(!z) continue; const id=z[0]; if(typeof id!=='string' || !id) continue;
+    const s=byId.get(id); if(!s){ const nm=z[keys.indexOf('name')]; if(nm) fremd.push(String(nm)); continue; }
+    const alt=n.bw[s.id]||{}, altT=(alt.t&&!Array.isArray(alt.t))?alt.t:{};
+    keys.forEach((K,j)=>{ if(typeof K!=='string') return; let m;
+      if(m=K.match(/^z:(\d+):(\d+)$/)){ const a=+m[1], c=+m[2]; if(a>=n.bogen.anz) return;
+        let v=z[j]; if(typeof v==='string'){ v=v.trim(); v=v===''?null:zahl(v); if(v==null && String(z[j]).trim()!==''){ fehler.push(`${s.nn}, ${s.vn}: Teilaufgabe ${a+1}, ${krit(c)}: „${z[j]}“`); return; } }
+        if(v==null) v=null;
+        else if(!(typeof v==='number' && Number.isInteger(v) && v>=0 && v<=15)){ fehler.push(`${s.nn}, ${s.vn}: Teilaufgabe ${a+1}, ${krit(c)}: ${v}`); return; }
+        const vorher=(((alt.z||[])[a])||[])[c]; const vv=C.istZahl(vorher)?vorher:null;
+        if(vv===v) return;
+        if(vv==null) anzNeu++; else if(v==null) anzGeloescht++; else anzGeaendert++;
+        neu.push({sid:s.id, art:'z', a, c, v}); schuelerMit.add(s.id); }
+      else if(m=K.match(/^tz:(\d+)$/)){ const a=+m[1]; if(a>=n.bogen.anz) return;
+        const v=z[j]==null?'':String(z[j]).replace(/\r\n?/g,'\n').trim(), vorher=String(((altT.z||[])[a])||'').trim();
+        if(v===vorher) return; anzText++; neu.push({sid:s.id, art:'t', a, v}); schuelerMit.add(s.id); }
+    });
+  }
+  if(!neu.length && !fehler.length) return dialog('Nichts zu importieren', `Die Datei enthält keine neuen Eintragungen des Zweitkorrektors für ${nwTitel(k,n)}.${fremd.length?`\n\nNicht zugeordnet: ${fremd.join('; ')}`:''}`);
+  const teile=[];
+  if(anzNeu) teile.push(`${anzNeu} Punktwert${anzNeu>1?'e':''} neu`);
+  if(anzGeaendert) teile.push(`${anzGeaendert} geändert`);
+  if(anzGeloescht) teile.push(`${anzGeloescht} gelöscht`);
+  if(anzText) teile.push(`${anzText} Text${anzText>1?'e':''}`);
+  let txt=neu.length?`Zweitkorrektur für ${schuelerMit.size} Schüler: ${teile.join(', ')}.`:'Keine gültigen Änderungen.';
+  if(fehler.length) txt+=`\n\nNicht übernommen (keine ganze Zahl 0–15):\n${fehler.slice(0,12).join('\n')}${fehler.length>12?`\n… und ${fehler.length-12} weitere`:''}`;
+  if(fremd.length) txt+=`\n\nNicht in diesem Leistungsnachweis: ${fremd.join('; ')}`;
+  txt+='\n\nDie Eintragungen des Erstkorrektors bleiben unverändert.';
+  if(!neu.length) return dialog('Import nicht möglich', txt);
+  if(!(await frage('Zweitkorrektur importieren?', txt, 'Übernehmen'))) return;
+  n.bogen.zweit=true;
+  let textNeu=false;
+  neu.forEach(x=>{ const s=n.bw[x.sid]=n.bw[x.sid]||{};
+    if(x.art==='z'){ const arr=s.z=s.z||[]; const ta=arr[x.a]=arr[x.a]||[]; ta[x.c]=x.v; }
+    else { s.t=(s.t&&!Array.isArray(s.t))?s.t:{}; const t=s.t.z=s.t.z||[]; t[x.a]=x.v; if(x.v) textNeu=true; if(!t.some(v=>v&&String(v).trim())) delete s.t.z; if(!Object.keys(s.t).length) delete s.t; }
+  });
+  if(textNeu && !n.bogen.eigen) n.bogen.eigen=true;
+  geaendert(); zeigeNwEditor(); zeigeNachweise();
+  toast(`Zweitkorrektur übernommen (${teile.join(', ')}).`);
 }
 
 /* ---- Textbausteine bearbeiten ---- */
@@ -3080,7 +3293,7 @@ const AKTIONEN = {
   refLeerDrucken: ()=>{ const k=kurs(), r=k&&refs(k).find(x=>x.id===A.refId); drucken(refBogenHTML(k,null,r?refDef(r):refVorlageNeu()),{hoch:true}); },
   refVorlagenVerwalten: ()=>{ zeigeSeite('daten'); const c=$('refVorlagenKarte'); if(c) c.scrollIntoView({block:'start'}); },
   refVorlageAktualisieren: ()=>{ const k=kurs(), r=k&&refs(k).find(x=>x.id===A.refId), v=r&&refVorlageVon(refDef(r).id); if(v) refVorlageSetzen(k,r,v); },
-  bogenAlleDrucken, alleNeuerungen, appInstallieren,
+  bogenAlleDrucken, zkExport, zkImport, alleNeuerungen, appInstallieren,
 };
 function hinweisKnopf(e){ const w=e.target.dataset.was;
   if(w==='verbinden') dateiErneutVerbinden(); else if(w==='neu') dateiNeu(); else if(w==='erneut') dateiWiederholen(false);
