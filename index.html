@@ -248,9 +248,9 @@ dialog.bogen .inhalt{max-height:78vh;padding:18px 22px 6px}
 .gutachten{margin-top:10px;font-size:13px;line-height:1.4;background:#fff;border:1px solid var(--line2);border-radius:8px;padding:8px 10px}
 .gutachten p{margin:0 0 6px} .gutachten p.e{color:#b00000} .gutachten p.z{color:#006600}
 .gutachten.gesamt{margin-top:12px}
-.gutachten p.eigen{color:var(--ink);font-weight:500}
 .bogenEigen{display:block;margin-top:10px;font-size:12px;font-weight:600;color:var(--muted)}
-.bogenEigen textarea{display:block;width:100%;margin-top:4px;min-height:64px;font-size:13.5px;font-weight:400;color:var(--ink);resize:vertical}
+.bogenEigen textarea{display:block;width:100%;margin-top:4px;min-height:64px;font-size:13.5px;font-weight:400;resize:vertical}
+.bogenEigen textarea.e{color:#b00000} .bogenEigen textarea.z{color:#006600}
 .bogenErg{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .bogenErg div{background:#f7f6f2;border-radius:8px;padding:8px 14px;font-size:12.5px;color:var(--muted);min-width:150px}
 .bogenErg b{display:block;font-size:20px;color:var(--ink)}
@@ -424,8 +424,8 @@ html[data-dunkel] #start .schritt,html[data-dunkel] .bogenAufg,html[data-dunkel]
 html[data-dunkel] .refVorlageHinweis{background:#3a2f1a}
 html[data-dunkel] #start .marke2.ok{background:var(--ok-soft)}
 html[data-dunkel] #start .tipp{color:#cfe9e5}
-html[data-dunkel] .bogenTab th.ek,html[data-dunkel] .bogenTab input.bgIn.e,html[data-dunkel] .gutachten p.e{color:#ff8a8a}
-html[data-dunkel] .bogenTab th.zk,html[data-dunkel] .bogenTab input.bgIn.z,html[data-dunkel] .gutachten p.z{color:#7fd38f}
+html[data-dunkel] .bogenTab th.ek,html[data-dunkel] .bogenTab input.bgIn.e,html[data-dunkel] .bogenEigen textarea.e,html[data-dunkel] .gutachten p.e{color:#ff8a8a}
+html[data-dunkel] .bogenTab th.zk,html[data-dunkel] .bogenTab input.bgIn.z,html[data-dunkel] .bogenEigen textarea.z,html[data-dunkel] .gutachten p.z{color:#7fd38f}
 html[data-dunkel] dialog{background:var(--panel);color:var(--ink)}
 html[data-dunkel] dialog .text{color:#c9cfd6}
 html[data-dunkel] #toast{background:#e6e8eb;color:#121417}
@@ -1370,7 +1370,7 @@ const APP_VERSION = 27;
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
   {v:27, datum:'29.11.2026', punkte:[
-    'Leistungsnachweise mit Bewertungsbogen: Mit dem Häkchen „Eigener Text je Teilaufgabe“ bekommt jede Teilaufgabe im Bogen ein Textfeld. Dein Text steht im Wortgutachten (und im Ausdruck) über den Textbausteinen.']},
+    'Leistungsnachweise mit Bewertungsbogen: Mit dem Häkchen „Eigener Text je Teilaufgabe“ bekommt jede Teilaufgabe im Bogen ein Textfeld. Der Text steht im Wortgutachten (und im Ausdruck) über den Textbausteinen, in der Farbe des Korrektors (Erstkorrektor rot, Zweitkorrektor grün).']},
   {v:26, datum:'26.11.2026', punkte:[
     'Eigene Referatsbögen: Unter „Daten & Einstellungen“ → „Referatsbögen“ legst du Bereiche, Kriterien, Gewichtungsfaktoren und den Notenschlüssel selbst fest und speicherst beliebig viele Bögen.',
     'Beim Referat wählst du oben den passenden Bogen. Bereits bewertete Referate behalten ihre Fassung, auch wenn du den Bogen später änderst.',
@@ -2097,14 +2097,15 @@ function zeigeBogen(){
     });
     h+=`<tr class="su"><td>Summe</td><td></td>${wer.map(w=>`<td id="bgSu_${w}_${a}"></td>`).join('')}</tr>
         <tr class="su"><td>Teilaufgabe (× ${fmt(b.gew[a])} %)</td><td></td>${wer.map(w=>`<td id="bgTe_${w}_${a}"></td>`).join('')}</tr></tbody></table>
-      ${b.eigen?`<label class="bogenEigen">Eigener Text zu Teilaufgabe ${a+1} <span style="font-weight:400">(steht über den Textbausteinen)</span><textarea data-bgtext="${a}" placeholder="z. B. Gute Struktur, aber Fallbezug fehlt …">${esc(((bw.t||[])[a])||'')}</textarea></label>`:''}
+      ${b.eigen?wer.map(w=>`<label class="bogenEigen">Eigener Text${b.zweit?(w==='e'?' 1. Korrektor':' 2. Korrektor'):''} zu Teilaufgabe ${a+1} <span style="font-weight:400">(steht über den Textbausteinen)</span><textarea class="${w}" data-bgtext="${a}" data-w="${w}" placeholder="z. B. Gute Struktur, aber Fallbezug fehlt …">${esc((((bw.t||{})[w]||[])[a])||'')}</textarea></label>`).join(''):''}
       <div class="gutachten" id="bgGut_${a}"></div></div>`;
   }
   h+=`</div><div class="bogenFuss" id="bgFuss"></div>`;
   $('dlgBogenInhalt').innerHTML=h;
   bogenAktualisieren();
 }
-function bogenEigenText(n, sid, a){ return (n.bogen && n.bogen.eigen) ? String((((n.bw[sid]||{}).t)||[])[a]||'').trim() : ''; }
+// eigener Text je Korrektor: n.bw[sid].t = {e:[…], z:[…]} (Index = Teilaufgabe)
+function bogenEigenText(n, sid, a, w){ return (n.bogen && n.bogen.eigen) ? String(((((n.bw[sid]||{}).t)||{})[w]||[])[a]||'').trim() : ''; }
 function gutachtenTexte(n, sid, a, w){
   const v=(((n.bw[sid]||{})[w]||[])[a])||[];
   return BOGEN_KRIT.map((kr,c)=>formulierung(kr.key, v[c])).filter(Boolean);
@@ -2115,8 +2116,7 @@ function bogenAktualisieren(){
   const erg={}; wer.forEach(w=>erg[w]=C.bogenKorrektor(n,bogenSid,w));
   for(let a=0;a<b.anz;a++){
     wer.forEach(w=>{ const x=erg[w].aufg[a]; $(`bgSu_${w}_${a}`).textContent=x.summe==null?'':fmt2(x.summe); $(`bgTe_${w}_${a}`).textContent=x.teil==null?'':fmt2(x.teil); });
-    const et=bogenEigenText(n,bogenSid,a);
-    const t=(et?`<p class="eigen">${esc(et).replace(/\n/g,'<br>')}</p>`:'')+wer.map(w=>gutachtenTexte(n,bogenSid,a,w).map(x=>`<p class="${w}">${esc(x)}</p>`).join('')).join('');
+    const t=wer.map(w=>{ const et=bogenEigenText(n,bogenSid,a,w); return (et?`<p class="${w}">${esc(et).replace(/\n/g,'<br>')}</p>`:'')+gutachtenTexte(n,bogenSid,a,w).map(x=>`<p class="${w}">${esc(x)}</p>`).join(''); }).join('');
     $(`bgGut_${a}`).innerHTML = `<div class="klein muted" style="font-weight:600;margin-bottom:4px">Wortgutachten Teilaufgabe ${a+1}</div>` + (t || '<p class="muted klein">Erscheint, sobald Punkte eingetragen sind.</p>');
   }
   const p=C.ergebnis(rechenNw(n), bogenSid).punkte;
@@ -2127,8 +2127,8 @@ function bogenAktualisieren(){
 $('dlgBogen').addEventListener('input', e=>{
   const el=e.target;
   if(el.dataset.bgtext!=null){ const {n}=bogenAktuell(); if(!n||!bogenSid) return;
-    const s=n.bw[bogenSid]=n.bw[bogenSid]||{}; const t=s.t=s.t||[]; t[+el.dataset.bgtext]=el.value;
-    if(!t.some(x=>x&&x.trim())) delete s.t;
+    const s=n.bw[bogenSid]=n.bw[bogenSid]||{}, w=el.dataset.w; s.t=(s.t&&!Array.isArray(s.t))?s.t:{}; const t=s.t[w]=s.t[w]||[]; t[+el.dataset.bgtext]=el.value;
+    if(!t.some(x=>x&&x.trim())) delete s.t[w]; if(!Object.keys(s.t).length) delete s.t;
     geaendert(); bogenAktualisieren(); return; }
   if(!el.classList.contains('bgIn')) return;
   const {n}=bogenAktuell(); if(!n) return;
@@ -2180,8 +2180,7 @@ function bogenDruckHTML(k,n,sid){
     <tr><td style="${L}background:#fff2cc"><b>Punkte:</b></td><td style="background:#fff2cc;font-size:13pt"><b>${p==null?'':p}</b></td></tr></table>
     <div style="margin-top:22pt;font-size:9.5pt">1. Korrektor: ______________________________</div>
     ${b.zweit?'<div style="margin-top:16pt;font-size:9.5pt">2. Korrektor: ______________________________</div>':''}`;
-  const gut=a=>{ const et=bogenEigenText(n,sid,a); return (et?`<p style="margin:0 0 4pt;color:#000">${esc(et).replace(/\n/g,'<br>')}</p>`:'')+gut2(a); };
-  const gut2=a=>wer.map(w=>gutachtenTexte(n,sid,a,w).map(x=>`<p style="margin:0 0 4pt;color:${w==='e'?'#c00000':'#006600'}">${esc(x)}</p>`).join('')).join('');
+  const gut=a=>wer.map(w=>{ const et=bogenEigenText(n,sid,a,w); return (et?`<p style="margin:0 0 4pt;color:${w==='e'?'#c00000':'#006600'}">${esc(et).replace(/\n/g,'<br>')}</p>`:'')+gutachtenTexte(n,sid,a,w).map(x=>`<p style="margin:0 0 4pt;color:${w==='e'?'#c00000':'#006600'}">${esc(x)}</p>`).join(''); }).join('');
   const g=`<table style="font-size:8pt;table-layout:fixed;width:100%"><tr>${Array.from({length:b.anz},(_,a)=>`<th style="${L}${TH}">Wortgutachten Teilaufgabe ${a+1}</th>`).join('')}</tr>
     <tr style="vertical-align:top">${Array.from({length:b.anz},(_,a)=>`<td style="${L}height:250pt">${gut(a)}</td>`).join('')}</tr>
     <tr><th style="${L}${TH}" colspan="${b.anz}">Gesamtwürdigung</th></tr><tr><td colspan="${b.anz}" style="${L}font-size:9pt;height:36pt;vertical-align:top">${p==null?'':esc(formulierung('gesamt',p))}</td></tr></table>`;
