@@ -644,11 +644,17 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     }
     return { aufg: aufg, gesamt: voll ? p15(ges) : null, irgend: irgend };
   }
+  // Note aus dem Bogen-Ergebnis: unter 1,0 Punkt → 0 Punkte, ab 1,0 kaufmännisch gerundet (x,5 aufwärts)
+  function bogenNote(g) {
+    if (g == null) return null;
+    if (p15(g) < 1) return 0;
+    return Math.max(0, Math.min(15, round(g, 0)));
+  }
   // Ergebnis eines einzelnen Termins (Haupttermin oder Nachtermin-Sicht)
   function ergebnisTermin(nw, sid) {
     if (nw.modus === 'bogen') {
       var e = bogenKorrektor(nw, sid, 'e');
-      return { summe: null, anteil: null, punkte: e.gesamt == null ? null : Math.max(0, Math.min(15, round(e.gesamt, 0))) };
+      return { summe: null, anteil: null, punkte: bogenNote(e.gesamt) };
     }
     if (nw.modus === 'direkt') {
       var p = nw.direkt ? nw.direkt[sid] : null;
@@ -711,7 +717,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
 
   root.NotenCore = {
     roundUp: roundUp, round: round, SCHLUESSEL: SCHLUESSEL, NOTEN_TEXT: NOTEN_TEXT,
-    grenzen: grenzen, punkte: punkte, beTabelle: beTabelle, gesamtBE: gesamtBE, ergebnis: ergebnis, ergebnisTermin: ergebnisTermin, ntAlsNw: ntAlsNw, bogenKorrektor: bogenKorrektor,
+    grenzen: grenzen, punkte: punkte, beTabelle: beTabelle, gesamtBE: gesamtBE, ergebnis: ergebnis, ergebnisTermin: ergebnisTermin, bogenNote: bogenNote, ntAlsNw: ntAlsNw, bogenKorrektor: bogenKorrektor,
     notenspiegel: notenspiegel, halbjahr: halbjahr, jahr: jahr, klassenschnitt: klassenschnitt, istZahl: istZahl
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1367,10 +1373,12 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 29;
+const APP_VERSION = 30;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:30, datum:'01.12.2026', punkte:[
+    'Bewertungsbogen: Liegt das Ergebnis des Erstkorrektors unter 1,0 Punkt, ist die Note jetzt 0 Punkte (bisher wurde z. B. 0,5 auf 1 Punkt gerundet). Ab 1,0 Punkt wird wie bisher kaufmännisch gerundet, also ab x,5 aufwärts. Das gilt auch für die Excel-Datei zur Zweitkorrektur.']},
   {v:29, datum:'29.11.2026', punkte:[
     'Alle Ausdrucke (Notenübersicht, Klassenliste, Leistungsnachweise, Bewertungs- und Referatsbögen, Notenschlüssel) und der Excel-Export für die Zweitkorrektur tragen jetzt das aktuelle Schullogo der FOSBOS Altötting–Mühldorf.']},
   {v:28, datum:'29.11.2026', punkte:[
@@ -2064,7 +2072,7 @@ function bogenEinstellungenHTML(n){
     <label class="zeile" style="gap:6px;font-size:14px;padding-bottom:8px;width:auto"><input type="checkbox" data-bg="eigen" style="width:auto"${b.eigen?' checked':''}> Eigener Text je Teilaufgabe</label>
     ${sum!==100?`<span class="klein" style="color:var(--err);padding-bottom:8px"><b>Summe der Gewichtung: ${fmt(sum)} % (muss 100 % sein)</b></span>`:''}
   </div>
-  <p class="klein" style="margin:10px 0 0">Kriterien je Teilaufgabe: Darstellung 17 %, Reproduktion 33 %, Anwendung 50 % (je 0–15 Punkte). Die Note ist der gerundete Wert des Erstkorrektors. Name antippen öffnet den Bewertungsbogen.</p>`;
+  <p class="klein" style="margin:10px 0 0">Kriterien je Teilaufgabe: Darstellung 17 %, Reproduktion 33 %, Anwendung 50 % (je 0–15 Punkte). Die Note ist der kaufmännisch gerundete Wert des Erstkorrektors; unter 1,0 Punkt gibt es 0 Punkte. Name antippen öffnet den Bewertungsbogen.</p>`;
 }
 function bogenTabelleHTML(k,n){
   const b=n.bogen, sch=nwSchueler(k,n), RN=rechenNw(n);
@@ -2258,7 +2266,7 @@ function zkBlatt(k,n,s,erstes){
     z[WG[a]+'17']=txt(WG[a]+'17',S.wgZL,aktiv?String(((t.z||[])[a])||''):'');
   }
   const eZellen=Array.from({length:b.anz},(_,a)=>`${SP[a][0]}12:${SP[a][0]}14`).join(',');
-  z.E23=`<c r="E23" s="${S.punkte}"><f>${xe(`IF(COUNT(${eZellen})=${3*b.anz},MAX(0,MIN(15,ROUND(E19,0))),"")`)}</f></c>`;
+  z.E23=`<c r="E23" s="${S.punkte}"><f>${xe(`IF(COUNT(${eZellen})=${3*b.anz},IF(E19<1,0,MIN(15,ROUND(E19,0))),"")`)}</f></c>`;
   const p=C.ergebnis(rechenNw(n), s.id).punkte;
   z.O23=txt('O23',S.gesamt,p==null?'':formulierung('gesamt',p));
   z.AD1=txt('AD1',0,`NOTENLISTE-ZK|${n.id}|${A.nt?'nt':'ht'}|${s.id}`);

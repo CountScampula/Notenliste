@@ -196,8 +196,8 @@ function korrektor(sid,wer){
   }
   return {aufg, gesamt:voll?p15(ges):null, irgend};
 }
-// Note = gerundeter Wert des Erstkorrektors
-function punkte(sid){ const e=korrektor(sid,'e'); return e.gesamt==null?null:Math.max(0,Math.min(15,runden(e.gesamt))); }
+// Note = Wert des Erstkorrektors: unter 1,0 → 0 Punkte, ab 1,0 kaufmännisch gerundet (x,5 aufwärts)
+function punkte(sid){ const e=korrektor(sid,'e'); if(e.gesamt==null) return null; if(p15(e.gesamt)<1) return 0; return Math.max(0,Math.min(15,runden(e.gesamt))); }
 function gewSumme(){ return S.bogen.gew.slice(0,S.bogen.anz).reduce((a,b)=>a+(Number(b)||0),0); }
 function gutachten(sid,a,w){ const v=(((S.bw[sid]||{})[w]||[])[a])||[]; return KRIT.map((k,c)=>formulierung(k.key,v[c])).filter(Boolean); }
 function offenZweit(sid){ if(!S.bogen.zweit) return false; const e=korrektor(sid,'e'), z=korrektor(sid,'z'); return e.gesamt!=null && z.gesamt==null; }
