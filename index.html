@@ -255,6 +255,16 @@ dialog.bogen .inhalt{max-height:78vh;padding:18px 22px 6px}
 .gutachten.gesamt{margin-top:12px}
 .bogenEigen{display:block;margin-top:10px;font-size:12px;font-weight:600;color:var(--muted)}
 .bogenEigen textarea{display:block;width:100%;margin-top:4px;min-height:64px;font-size:13.5px;font-weight:400;resize:vertical}
+.bogenEigenKnoepfe{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 0}
+.kiDlg{display:grid;gap:10px}
+.kiDlg pre.kiAnw{white-space:pre-wrap;font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;max-height:180px;overflow:auto}
+.kiVergleich{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.5;white-space:pre-wrap;max-height:220px;overflow:auto}
+.kiVergleich del,.kiDlg del{background:#fde2e2;color:#a40000;text-decoration:line-through}
+.kiVergleich ins,.kiDlg ins{background:#ddf4dd;color:#0a6a0a;text-decoration:none}
+.kiVergleich mark,.kiDlg mark{background:#fff1a8}
+html[data-dunkel] .kiVergleich del,html[data-dunkel] .kiDlg del{background:#4a1f1f;color:#ffb3b3}
+html[data-dunkel] .kiVergleich ins,html[data-dunkel] .kiDlg ins{background:#1d3d22;color:#a8f0b0}
+html[data-dunkel] .kiVergleich mark,html[data-dunkel] .kiDlg mark{background:#5a4c10;color:#fff}
 .bogenEigen textarea.e{color:#b00000} .bogenEigen textarea.z{color:#006600}
 .bogenErg{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .bogenErg div{background:#f7f6f2;border-radius:8px;padding:8px 14px;font-size:12.5px;color:var(--muted);min-width:150px}
@@ -1299,7 +1309,7 @@ function pruefeHinweis(){
 }
 
 /* ================= Dialoge ================= */
-function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('zeigen'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('zeigen'),2600); }
+function toast(t, ms){ const e=$('toast'); e.textContent=t; e.classList.add('zeigen'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('zeigen'),ms||2600); }
 function dialog(titel, text, knoepfe, formHTML){
   knoepfe = knoepfe || [{t:'OK', w:true, p:true}];
   return new Promise(res=>{
@@ -1379,10 +1389,13 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 31;
+const APP_VERSION = 32;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:32, datum:'02.12.2026', punkte:[
+    'Bewertungsbogen, eigener Text: Neuer Knopf „🎤 Diktieren“. Er setzt den Cursor ins Feld und zeigt, wie du die Diktierfunktion deines Geräts startest.',
+    'Neuer Knopf „✓ Mit KI prüfen“: Er kopiert eine Korrekturanweisung für Rechtschreib-, Grammatik- und Diktierfehler (ohne Schülernamen) und öffnet einen Chatbot deiner Wahl. Die Antwort fügst du ein und siehst vor dem Übernehmen genau, welche Wörter geändert wurden. Unklare Stellen markiert die KI mit [[…]].']},
   {v:31, datum:'02.12.2026', punkte:[
     'Neuer Einrichtungsschritt „Schule festlegen“: FOSBOS Altötting–Mühldorf (Logo ist hinterlegt) oder eine andere FOSBOS in Bayern mit eigenem Schulnamen und, wenn gewünscht, eigenem Logo.',
     'Name und Logo stehen auf allen Ausdrucken und im Excel-Export. Ändern kannst du sie unter „Daten & Einstellungen“ → „Schule“.',
@@ -2199,7 +2212,7 @@ function zeigeBogen(){
     });
     h+=`<tr class="su"><td>Summe</td><td></td>${wer.map(w=>`<td id="bgSu_${w}_${a}"></td>`).join('')}</tr>
         <tr class="su"><td>Teilaufgabe (× ${fmt(b.gew[a])} %)</td><td></td>${wer.map(w=>`<td id="bgTe_${w}_${a}"></td>`).join('')}</tr></tbody></table>
-      ${b.eigen?wer.map(w=>`<label class="bogenEigen">Eigener Text${b.zweit?(w==='e'?' 1. Korrektor':' 2. Korrektor'):''} zu Teilaufgabe ${a+1} <span style="font-weight:400">(steht über den Textbausteinen)</span><textarea class="${w}" data-bgtext="${a}" data-w="${w}" placeholder="z. B. Gute Struktur, aber Fallbezug fehlt …">${esc((((bw.t||{})[w]||[])[a])||'')}</textarea></label>`).join(''):''}
+      ${b.eigen?wer.map(w=>`<label class="bogenEigen">Eigener Text${b.zweit?(w==='e'?' 1. Korrektor':' 2. Korrektor'):''} zu Teilaufgabe ${a+1} <span style="font-weight:400">(steht über den Textbausteinen)</span><textarea class="${w}" data-bgtext="${a}" data-w="${w}" lang="de" spellcheck="true" placeholder="z. B. Gute Struktur, aber Fallbezug fehlt …">${esc((((bw.t||{})[w]||[])[a])||'')}</textarea></label><div class="bogenEigenKnoepfe"><button type="button" class="klein" data-ki="diktat" title="Diktierfunktion des Geräts verwenden">🎤 Diktieren</button><button type="button" class="klein" data-ki="pruefen" title="Rechtschreib- und Diktierfehler mit einem Chatbot prüfen">✓ Mit KI prüfen</button></div>`).join(''):''}
       <div class="gutachten" id="bgGut_${a}"></div></div>`;
   }
   h+=`</div><div class="bogenFuss" id="bgFuss"></div>`;
@@ -2252,12 +2265,117 @@ $('dlgBogen').addEventListener('keydown', e=>{
   else if(!e.shiftKey){ const b=$('dlgBogen').querySelector('[data-bgnav="1"]'); if(b && !b.disabled) b.click(); }
 });
 $('dlgBogen').addEventListener('click', e=>{
+  const ki=e.target.closest('[data-ki]');
+  if(ki){ const ta=ki.parentElement.previousElementSibling.querySelector('textarea'); if(!ta) return; if(ki.dataset.ki==='diktat') diktieren(ta); else kiPruefen(ta); return; }
   const nav=e.target.closest('[data-bgnav]');
   if(nav){ const {k,n}=bogenAktuell(), sch=nwSchueler(k,n), i=sch.findIndex(s=>s.id===bogenSid)+Number(nav.dataset.bgnav); if(sch[i]) oeffneBogen(sch[i].id); return; }
   if(e.target.closest('[data-bgaktion="schliessen"]')) bogenSchliessen();
   if(e.target.closest('[data-bgaktion="drucken"]')){ const {k,n}=bogenAktuell(); drucken(bogenDruckHTML(k,n,bogenSid)); }
 });
 $('dlgBogen').addEventListener('cancel', e=>{ e.preventDefault(); bogenSchliessen(); });
+/* ---- Eigener Text: Diktieren + KI-Korrektur (über die Zwischenablage, ohne Schnittstelle) ---- */
+const KI_DIENSTE = {
+  lechat:  { name:'Le Chat (Mistral, EU-Anbieter)', url:'https://chat.mistral.ai/chat' },
+  gemini:  { name:'Gemini (Google)', url:'https://gemini.google.com/app' },
+  chatgpt: { name:'ChatGPT (OpenAI)', url:'https://chatgpt.com/' },
+  claude:  { name:'Claude (Anthropic)', url:'https://claude.ai/new' }
+};
+function diktatHinweis(){
+  const ua=navigator.userAgent, art=geraeteArt();
+  if(art==='ios') return 'Tippe auf der Bildschirmtastatur auf das Mikrofon 🎤 und sprich. Satzzeichen ansagen: „Komma“, „Punkt“, „neue Zeile“.';
+  if(/Android/.test(ua)) return 'Tippe auf der Tastatur auf das Mikrofon 🎤 und sprich.';
+  if(/Mac/.test(navigator.platform||ua)) return 'Drücke zweimal die Fn-/Globus-Taste 🌐 und sprich. Fertig: Fn oder Esc. Satzzeichen ansagen: „Komma“, „Punkt“, „neue Zeile“. (Falls nichts passiert: Systemeinstellungen → Tastatur → Diktat einschalten.)';
+  if(/Windows/.test(ua)) return 'Drücke Windows-Taste + H und sprich. Satzzeichen ansagen: „Komma“, „Punkt“, „neue Zeile“.';
+  return 'Starte die Diktierfunktion deines Geräts bzw. deiner Tastatur und sprich.';
+}
+function diktieren(ta){ ta.focus(); const l=ta.value.length; ta.setSelectionRange(l,l); if(l && !/\s$/.test(ta.value)){ /* Leerzeichen erst beim Diktat */ } toast(diktatHinweis(), 9000); }
+function reEsc(t){ return t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+function kiPseudo(text, s){
+  let t=text; if(!s) return t;
+  [[s.vn,'[Vorname]'],[s.nn,'[Nachname]']].forEach(([n,p])=>{ if(n && n.length>1) t=t.replace(new RegExp('(^|[^\\p{L}])'+reEsc(n)+'(?=$|[^\\p{L}]|s\\b)','giu'),(m,v)=>v+p); });
+  return t;
+}
+function kiEntPseudo(text, s){ return s ? text.replace(/\[Vorname\]/g, s.vn).replace(/\[Nachname\]/g, s.nn) : text; }
+function kiAnweisung(text, fach){
+  return `Bitte korrigiere den folgenden Text. Er wurde per Spracheingabe diktiert und ist Teil eines schulischen Wortgutachtens zu einer Prüfungsaufgabe${fach?` im Fach „${fach}“`:''}.
+
+Regeln:
+1. Korrigiere Rechtschreibung, Grammatik und Zeichensetzung.
+2. Korrigiere typische Diktierfehler: falsch erkannte oder ähnlich klingende Wörter, falsche Groß- und Kleinschreibung, falsch getrennte oder zusammengezogene Wörter, ausgeschriebene Satzzeichen wie „Komma“ oder „Punkt“, doppelte Wörter.
+3. Ist ein Satz unverständlich oder ein Wort nicht sicher zu erschließen, rate nicht, sondern setze die Stelle in [[doppelte eckige Klammern]].
+4. Ändere nichts am Inhalt, an der Bewertung, am Stil oder an Fachbegriffen. Formuliere nicht um, kürze nichts und ergänze nichts.
+5. Lass Platzhalter wie [Vorname] und [Nachname] unverändert.
+6. Antworte ausschließlich mit dem korrigierten Text, ohne Einleitung, Erklärung oder Anführungszeichen.
+
+Text:
+"""
+${text}
+"""`;
+}
+// Wortweiser Vergleich (LCS) → HTML mit <del>/<ins>
+function textVergleich(alt, neu){
+  const tok=t=>t.match(/\s+|[^\s]+/g)||[];
+  const a=tok(alt), b=tok(neu);
+  if(a.length*b.length>4e6) return `<ins>${esc(neu)}</ins>`;
+  const n=a.length, m=b.length, L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--) L[i][j]= a[i]===b[j] ? L[i+1][j+1]+1 : Math.max(L[i+1][j],L[i][j+1]);
+  let i=0,j=0,h='';
+  const mark=t=>esc(t).replace(/\[\[(.*?)\]\]/g,'<mark>[[$1]]</mark>');
+  while(i<n && j<m){
+    if(a[i]===b[j]){ h+=mark(a[i]); i++; j++; }
+    else if(L[i+1][j]>=L[i][j+1]){ if(/\S/.test(a[i])) h+=`<del>${esc(a[i])}</del>`; else h+=esc(a[i]); i++; }
+    else { if(/\S/.test(b[j])) h+=`<ins>${mark(b[j])}</ins>`; else h+=esc(b[j]); j++; }
+  }
+  while(i<n){ if(/\S/.test(a[i])) h+=`<del>${esc(a[i])}</del>`; i++; }
+  while(j<m){ h+=/\S/.test(b[j])?`<ins>${mark(b[j])}</ins>`:esc(b[j]); j++; }
+  return h;
+}
+async function kiPruefen(ta){
+  const original=ta.value.trim();
+  if(!original){ toast('Das Feld ist noch leer. Erst diktieren oder schreiben, dann prüfen.'); ta.focus(); return; }
+  const {k}=bogenAktuell(), s=k && k.schueler.find(x=>x.id===bogenSid);
+  const pseudo=kiPseudo(original, s), anweisung=kiAnweisung(pseudo, k&&k.fach);
+  const wahl=lsGet('notenliste-ki')||'lechat';
+  const html=`<div class="kiDlg">
+    <p class="klein" style="margin:0">So geht's: <b>1.</b> „Kopieren &amp; öffnen“ klicken, <b>2.</b> im Chatbot einfügen (⌘/Strg + V) und absenden, <b>3.</b> die Antwort kopieren und unten einfügen. Der Schülername wird vorher durch [Vorname]/[Nachname] ersetzt.</p>
+    <div class="zeile" style="gap:8px;align-items:end">
+      <label class="feld" style="flex:1;min-width:220px">Chatbot<select id="kiDienst">${Object.entries(KI_DIENSTE).map(([id,d])=>`<option value="${id}"${id===wahl?' selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
+      <button type="button" class="primary" id="kiKopieren">1. Kopieren &amp; öffnen</button>
+    </div>
+    <details class="klein"><summary style="cursor:pointer">Anweisung ansehen</summary><pre class="kiAnw">${esc(anweisung)}</pre></details>
+    <label class="feld">3. Korrigierten Text hier einfügen<textarea id="kiAntwort" rows="5" lang="de" placeholder="Antwort des Chatbots hier einfügen …"></textarea></label>
+    <div class="zeile" style="gap:8px"><button type="button" class="klein" id="kiEinfuegen">Aus Zwischenablage einfügen</button></div>
+    <div id="kiVergleichBox" hidden><div class="klein muted" style="margin:6px 0 4px">Änderungen: <del>entfernt</del> · <ins>neu</ins> · <mark>[[unklar]]</mark></div><div id="kiVergleich" class="kiVergleich"></div><p id="kiUnklar" class="klein" style="color:var(--err);margin:6px 0 0" hidden></p></div>
+    <p class="klein muted" style="margin:6px 0 0">Datenschutz: Es werden nur der Text und das Fach übertragen. Ob die Nutzung eines Chatbots an deiner Schule erlaubt ist, klärt der Datenschutzbeauftragte. Le Chat (Mistral) ist ein Anbieter mit Sitz in der EU.</p>
+  </div>`;
+  let antwort='';
+  const fP=dialog('Text mit KI prüfen', '', [{t:'Abbrechen',w:false},{t:'Korrektur übernehmen',w:true,p:true,pruef:()=>{ if(!antwort.trim()){ toast('Bitte zuerst die Antwort des Chatbots einfügen.'); $('kiAntwort').focus(); return false; } return true; }}], html);
+  const box=$('kiAntwort');
+  const aktualisieren=()=>{ antwort=kiEntPseudo(box.value.trim().replace(/^["„“»]+|["“”«]+$/g,'').trim(), s);
+    $('kiVergleichBox').hidden=!antwort; if(!antwort) return;
+    $('kiVergleich').innerHTML=textVergleich(original, antwort);
+    const u=(antwort.match(/\[\[.*?\]\]/g)||[]).length; $('kiUnklar').hidden=!u;
+    $('kiUnklar').textContent=u?`Die KI hat ${u} Stelle${u>1?'n':''} als unklar markiert ([[…]]). Bitte nach dem Übernehmen selbst korrigieren.`:''; };
+  box.addEventListener('input', aktualisieren);
+  $('kiDienst').addEventListener('change', e=>lsSet('notenliste-ki', e.target.value));
+  $('kiKopieren').addEventListener('click', ()=>{
+    const d=KI_DIENSTE[$('kiDienst').value]||KI_DIENSTE.lechat;
+    lsSet('notenliste-ki', $('kiDienst').value);
+    let ok=true;
+    try{ navigator.clipboard.writeText(anweisung).catch(()=>{ ok=false; toast('Kopieren hat nicht geklappt. Bitte „Anweisung ansehen“ öffnen und den Text von Hand kopieren.', 8000); }); }catch(e){ ok=false; }
+    window.open(d.url, '_blank', 'noopener');
+    toast('Anweisung kopiert. Im Chatbot einfügen (⌘/Strg + V) und absenden.', 6000);
+    box.focus();
+  });
+  $('kiEinfuegen').addEventListener('click', async ()=>{
+    try{ box.value=await navigator.clipboard.readText(); aktualisieren(); }
+    catch(e){ toast('Kein Zugriff auf die Zwischenablage. Bitte mit ⌘/Strg + V ins Feld einfügen.', 6000); box.focus(); }
+  });
+  const ok=await fP;
+  if(!ok || !antwort) return;
+  ta.value=antwort; ta.dispatchEvent(new Event('input', {bubbles:true}));
+  toast('Korrigierter Text übernommen.');
+}
 function bogenSchliessen(){ $('dlgBogen').close(); bogenSid=null; neuMitFokus(zeigeNwEditor); }
 $('nwEditor').addEventListener('click', e=>{
   const t=e.target.closest('[data-termin]'); if(t){ A.nt = t.dataset.termin==='nt'; zeigeNwEditor(); return; }
