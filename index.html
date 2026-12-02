@@ -1397,7 +1397,7 @@ const APP_VERSION = 33;
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
   {v:33, datum:'02.12.2026', punkte:[
-    'KI-Prüfung jetzt auch automatisch: Unter „Daten & Einstellungen“ → „KI-Prüfung“ wählst du „Automatisch über API“, einen Anbieter (Claude, Mistral, Gemini, ChatGPT oder OpenRouter) und hinterlegst deinen API-Schlüssel. Der Text wird dann direkt geprüft, und du bestätigst nur noch die markierten Änderungen.',
+    'KI-Prüfung jetzt auch automatisch: Unter „Daten & Einstellungen“ → „KI-Prüfung“ wählst du „Automatisch über API“, einen Anbieter (Claude, Mistral, Gemini, ChatGPT, OpenRouter oder deinen eigenen Server mit Ollama, LM Studio o. Ä.) und hinterlegst deinen API-Schlüssel bzw. die Server-Adresse. Der Text wird dann direkt geprüft, und du bestätigst nur noch die markierten Änderungen.',
     'Der API-Schlüssel bleibt nur in diesem Browser auf diesem Gerät und kommt nicht in die Datendatei. Mit „Verbindung testen“ prüfst du die Einstellung. Ohne Schlüssel funktioniert weiterhin der Weg über die Zwischenablage.']},
   {v:32, datum:'02.12.2026', punkte:[
     'Bewertungsbogen, eigener Text: Neuer Knopf „🎤 Diktieren“. Er setzt den Cursor ins Feld und zeigt, wie du die Diktierfunktion deines Geräts startest.',
@@ -2350,25 +2350,32 @@ const KI_API = {
   mistral:   { name:'Mistral (EU-Anbieter)', modell:'mistral-small-latest', schluesselUrl:'https://console.mistral.ai/api-keys', hinweis:'Kostenloser „Experiment“-Plan möglich: Dann in der Admin-Konsole unter „Privacy“ das Training mit deinen Daten abschalten. Im Bezahlplan „Scale“ ist das Training standardmäßig aus.' },
   gemini:    { name:'Gemini (Google)', modell:'gemini-flash-latest', schluesselUrl:'https://aistudio.google.com/apikey', hinweis:'In der EU nur mit Abrechnung (bezahltes Konto) erlaubt.' },
   openai:    { name:'ChatGPT (OpenAI)', modell:'gpt-5-mini', schluesselUrl:'https://platform.openai.com/api-keys', hinweis:'Nur bezahlt. Direkte Aufrufe aus dem Browser werden von OpenAI teils blockiert – mit „Verbindung testen“ prüfen.' },
+  lokal:     { name:'Eigener Server (Ollama, LM Studio, llama.cpp …)', modell:'', schluesselUrl:'', hinweis:'Lokales Modell im eigenen Netz, keine Daten an fremde Anbieter. Der Server braucht eine HTTPS-Adresse (z. B. über Tailscale Serve oder einen Reverse Proxy) und muss Anfragen von countscampula.github.io erlauben (Ollama: OLLAMA_ORIGINS).' },
   openrouter:{ name:'OpenRouter (Vermittler für viele Modelle)', modell:'mistralai/mistral-small-3.2-24b-instruct', schluesselUrl:'https://openrouter.ai/keys', hinweis:'Ein Schlüssel für Modelle vieler Anbieter (z. B. Mistral, OpenAI). Datenschutz hängt vom gewählten Modell ab.' }
 };
 function kiApiEinst(){ let x={}; try{ x=JSON.parse(lsGet('notenliste-ki-api')||'{}'); }catch(e){} x.anbieter=x.anbieter||'mistral'; x.schluessel=x.schluessel||{}; x.modell=x.modell||{}; return x; }
 function kiApiSpeichern(x){ lsSet('notenliste-ki-api', JSON.stringify(x)); }
-function kiAuto(){ const x=kiApiEinst(); return x.modus==='auto' && !!x.schluessel[x.anbieter]; }
+function kiAuto(){ const x=kiApiEinst(); return x.modus==='auto' && (x.anbieter==='lokal' ? !!(x.url && x.modell.lokal) : !!x.schluessel[x.anbieter]); }
+function kiLokalBasis(u){ u=String(u||'').trim().replace(/\/+$/,''); if(!u) return ''; if(!/^https?:\/\//i.test(u)) u='https://'+u; return /\/v1$/.test(u)?u:u+'/v1'; }
 async function kiApiAufruf(prompt, einst){
-  const x=einst||kiApiEinst(), a=x.anbieter, key=(x.schluessel[a]||'').trim(), modell=(x.modell[a]||'').trim()||KI_API[a].modell;
-  if(!key) throw new Error('Kein API-Schlüssel hinterlegt.');
-  const ctrl=new AbortController(), t=setTimeout(()=>ctrl.abort(), 60000);
+  const x=einst||kiApiEinst(), a=x.anbieter, key=(x.schluessel[a]||'').trim(), modell=(x.modell[a]||'').trim()||KI_API[a].modell, lokal=a==='lokal';
+  if(lokal){ if(!x.url) throw new Error('Keine Server-Adresse hinterlegt.'); if(!modell) throw new Error('Kein Modell eingetragen.'); }
+  else if(!key) throw new Error('Kein API-Schlüssel hinterlegt.');
+  const ctrl=new AbortController(), sek=lokal?180:60, t=setTimeout(()=>ctrl.abort(), sek*1000);
   let url, opt;
-  const chat=(u,extra)=>{ url=u; opt={method:'POST', headers:{'content-type':'application/json','authorization':'Bearer '+key,...(extra||{})}, body:JSON.stringify(Object.assign({model:modell, messages:[{role:'user',content:prompt}]}, a==='openai'?{}:{temperature:0}))}; };
+  const chat=(u,extra)=>{ url=u; opt={method:'POST', headers:{'content-type':'application/json',...(key?{'authorization':'Bearer '+key}:{}),...(extra||{})}, body:JSON.stringify(Object.assign({model:modell, messages:[{role:'user',content:prompt}]}, a==='openai'?{}:{temperature:0}))}; };
   if(a==='anthropic'){ url='https://api.anthropic.com/v1/messages'; opt={method:'POST', headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}, body:JSON.stringify({model:modell, max_tokens:2000, temperature:0, messages:[{role:'user',content:prompt}]})}; }
   else if(a==='gemini'){ url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modell)}:generateContent`; opt={method:'POST', headers:{'content-type':'application/json','x-goog-api-key':key}, body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}], generationConfig:{temperature:0}})}; }
   else if(a==='mistral') chat('https://api.mistral.ai/v1/chat/completions');
   else if(a==='openai') chat('https://api.openai.com/v1/chat/completions');
   else if(a==='openrouter') chat('https://openrouter.ai/api/v1/chat/completions', {'X-Title':'Notenliste'});
+  else if(lokal) chat(kiLokalBasis(x.url)+'/chat/completions');
   let r;
   try{ r=await fetch(url, Object.assign(opt,{signal:ctrl.signal})); }
-  catch(e){ clearTimeout(t); throw new Error(e.name==='AbortError' ? 'Keine Antwort nach 60 Sekunden.' : `Keine Verbindung zu ${KI_API[a].name}. Entweder bist du offline oder der Anbieter erlaubt keine Aufrufe direkt aus dem Browser. Wähle dann einen anderen Anbieter (z. B. Claude oder Gemini) oder den Weg über die Zwischenablage.`); }
+  catch(e){ clearTimeout(t);
+    if(e.name==='AbortError') throw new Error(`Keine Antwort nach ${sek} Sekunden.${lokal?' Das Modell ist evtl. zu groß für den Server oder wird gerade erst geladen – nochmal versuchen oder ein kleineres Modell wählen.':''}`);
+    if(lokal) throw new Error(`Server ${kiLokalBasis(x.url)} nicht erreichbar. Prüfe: 1. Läuft Tailscale bzw. bist du im Heimnetz? 2. Ist die Adresse HTTPS (http:// wird von der Web-App blockiert)? 3. Erlaubt der Server Anfragen von ${location.origin} (Ollama: OLLAMA_ORIGINS)?`);
+    throw new Error(`Keine Verbindung zu ${KI_API[a].name}. Entweder bist du offline oder der Anbieter erlaubt keine Aufrufe direkt aus dem Browser. Wähle dann einen anderen Anbieter (z. B. Claude oder Gemini) oder den Weg über die Zwischenablage.`); }
   clearTimeout(t);
   let d={}; try{ d=await r.json(); }catch(e){}
   if(!r.ok){
@@ -2382,7 +2389,7 @@ async function kiApiAufruf(prompt, einst){
   if(a==='anthropic') text=(d.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
   else if(a==='gemini') text=(((d.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||'').join('');
   else { const c=((d.choices||[])[0]||{}).message||{}; text=typeof c.content==='string'?c.content:(c.content||[]).map(p=>p.text||'').join(''); }
-  text=String(text||'').trim();
+  text=String(text||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
   if(!text) throw new Error('Die KI hat keinen Text zurückgegeben.');
   return text;
 }
@@ -2393,9 +2400,14 @@ function kiKarte(){
     <div style="margin:6px 0 10px"><span class="terminWahl"><button class="klein${x.modus!=='auto'?' an':''}" data-kimodus="manuell">Über die Zwischenablage (kostenlos)</button><button class="klein${x.modus==='auto'?' an':''}" data-kimodus="auto">Automatisch über API</button></span></div>
     ${x.modus==='auto'?`<div class="kiApiForm">
       <label class="feld">Anbieter<select data-kiapi="anbieter">${Object.entries(KI_API).map(([id,v])=>`<option value="${id}"${id===a?' selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
-      <label class="feld">API-Schlüssel<input type="password" autocomplete="off" spellcheck="false" data-kiapi="schluessel" value="${esc(x.schluessel[a]||'')}" placeholder="Schlüssel hier einfügen"></label>
+      ${a==='lokal'?`<label class="feld">Server-Adresse<input data-kiapi="url" spellcheck="false" autocomplete="off" value="${esc(x.url||'')}" placeholder="z. B. https://ollama.tail1234.ts.net"></label>
+      ${/^http:\/\//i.test(x.url||'') && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(x.url||'') && location.protocol==='https:'?'<p class="klein" style="color:var(--err);margin:0">Achtung: Eine http://-Adresse blockiert der Browser in der Web-App. Bitte eine https://-Adresse verwenden (z. B. Tailscale Serve).</p>':''}
+      <label class="feld">API-Schlüssel <span class="muted" style="font-weight:400">(nur falls dein Server einen verlangt)</span><input type="password" autocomplete="off" spellcheck="false" data-kiapi="schluessel" value="${esc(x.schluessel[a]||'')}"></label>
+      <label class="feld">Modell<span class="zeile" style="gap:8px;flex-wrap:nowrap"><input data-kiapi="modell" list="kiModelle" spellcheck="false" style="flex:1" value="${esc(x.modell[a]||'')}" placeholder="z. B. qwen3:8b"><button type="button" class="klein" data-aktion="kiModelleLaden">Modelle abrufen</button></span><datalist id="kiModelle"></datalist></label>
+      <p class="klein muted" style="margin:0">${esc(info.hinweis)}</p>`
+      :`<label class="feld">API-Schlüssel<input type="password" autocomplete="off" spellcheck="false" data-kiapi="schluessel" value="${esc(x.schluessel[a]||'')}" placeholder="Schlüssel hier einfügen"></label>
       <label class="feld">Modell <span class="muted" style="font-weight:400">(leer = ${esc(info.modell)})</span><input data-kiapi="modell" spellcheck="false" value="${esc(x.modell[a]||'')}" placeholder="${esc(info.modell)}"></label>
-      <p class="klein muted" style="margin:0">${esc(info.hinweis)} <a href="${info.schluesselUrl}" target="_blank" rel="noopener">Schlüssel erstellen ↗</a></p>
+      <p class="klein muted" style="margin:0">${esc(info.hinweis)} <a href="${info.schluesselUrl}" target="_blank" rel="noopener">Schlüssel erstellen ↗</a></p>`}
       <div class="zeile"><button data-aktion="kiTesten">Verbindung testen</button><span id="kiTestErg" class="klein"></span></div>
     </div>`:'<p class="klein muted" style="margin:0">Die Anweisung wird kopiert und ein Chatbot deiner Wahl geöffnet; die Antwort fügst du selbst wieder ein.</p>'}
     <p class="klein muted" style="margin:8px 0 0">Übertragen werden nur der Text, das Fach und die Fachbegriffe. Ob die Nutzung an deiner Schule erlaubt ist, klärt der Datenschutzbeauftragte.</p></div>`;
@@ -2410,12 +2422,26 @@ document.addEventListener('change', e=>{
   if(f==='anbieter'){ x.anbieter=el.value; kiApiSpeichern(x); zeigeDaten(); return; }
   if(f==='schluessel'){ x.schluessel[x.anbieter]=el.value.trim(); if(!x.schluessel[x.anbieter]) delete x.schluessel[x.anbieter]; }
   if(f==='modell'){ x.modell[x.anbieter]=el.value.trim(); if(!x.modell[x.anbieter]) delete x.modell[x.anbieter]; }
+  if(f==='url'){ x.url=el.value.trim(); kiApiSpeichern(x); zeigeDaten(); toast('Gespeichert (nur auf diesem Gerät).'); return; }
   kiApiSpeichern(x); toast('Gespeichert (nur auf diesem Gerät).');
 });
+async function kiModelleLaden(){
+  const x=kiApiEinst(), el=document.querySelector('#kiKarte [data-kiapi="url"]'); if(el) x.url=el.value.trim(); kiApiSpeichern(x);
+  const erg=$('kiTestErg'); erg.style.color=''; erg.textContent='⏳ Lade Modelle …';
+  try{
+    const key=(x.schluessel.lokal||'').trim();
+    const r=await fetch(kiLokalBasis(x.url)+'/models', {headers:key?{authorization:'Bearer '+key}:{}});
+    if(!r.ok) throw new Error('Fehler '+r.status);
+    const d=await r.json(), ids=(d.data||d.models||[]).map(m=>m.id||m.name).filter(Boolean).sort();
+    $('kiModelle').innerHTML=ids.map(i=>`<option value="${esc(i)}">`).join('');
+    erg.style.color='var(--ok,#1a7f37)'; erg.textContent=ids.length?`✓ ${ids.length} Modell${ids.length>1?'e':''} gefunden: ${ids.slice(0,6).join(', ')}${ids.length>6?' …':''}. Ins Feld „Modell“ klicken zum Auswählen.`:'Server erreichbar, aber keine Modelle installiert.';
+    const m=document.querySelector('#kiKarte [data-kiapi="modell"]'); if(m && !m.value && ids[0]){ m.value=ids[0]; m.dispatchEvent(new Event('change',{bubbles:true})); }
+  }catch(e){ erg.style.color='var(--err)'; erg.textContent=`✗ Server ${kiLokalBasis(x.url)||'(keine Adresse)'} nicht erreichbar (${e.message}). Prüfe HTTPS-Adresse, Tailscale/Heimnetz und die erlaubten Ursprünge (Ollama: OLLAMA_ORIGINS=${location.origin}).`; }
+}
 async function kiTesten(){
   // aktuelle Feldwerte übernehmen, auch ohne vorheriges „change“
   const x=kiApiEinst(); document.querySelectorAll('#kiKarte [data-kiapi]').forEach(el=>{ const f=el.dataset.kiapi, v=el.value.trim();
-    if(f==='schluessel'){ if(v) x.schluessel[x.anbieter]=v; else delete x.schluessel[x.anbieter]; } if(f==='modell'){ if(v) x.modell[x.anbieter]=v; else delete x.modell[x.anbieter]; } });
+    if(f==='schluessel'){ if(v) x.schluessel[x.anbieter]=v; else delete x.schluessel[x.anbieter]; } if(f==='modell'){ if(v) x.modell[x.anbieter]=v; else delete x.modell[x.anbieter]; } if(f==='url') x.url=v; });
   kiApiSpeichern(x);
   const erg=$('kiTestErg'); erg.style.color=''; erg.textContent='⏳ Teste …';
   try{ const t=await kiApiAufruf('Antworte nur mit dem Wort: OK', x); erg.style.color='var(--ok,#1a7f37)'; erg.textContent=`✓ Verbindung klappt (Antwort: „${t.slice(0,40)}“).`; }
@@ -3536,7 +3562,7 @@ function druckNachweis(){
 /* ================= Aktionen ================= */
 const AKTIONEN = {
   kryptoEinrichten, kryptoPasswort, passkeyNeu, kryptoAus,
-  kiTesten, schulLogoWaehlen, schulLogoEntfernen: ()=>{ if(SCHUL_ENTWURF){ delete SCHUL_ENTWURF.logo; delete SCHUL_ENTWURF.lb; delete SCHUL_ENTWURF.lh; schuleNeuZeichnen(); } }, schuleSpeichern, schuleAendern: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=true; zeigeDaten(); }, schuleAbbrechen: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=false; zeigeDaten(); },
+  kiTesten, kiModelleLaden, schulLogoWaehlen, schulLogoEntfernen: ()=>{ if(SCHUL_ENTWURF){ delete SCHUL_ENTWURF.logo; delete SCHUL_ENTWURF.lb; delete SCHUL_ENTWURF.lh; schuleNeuZeichnen(); } }, schuleSpeichern, schuleAendern: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=true; zeigeDaten(); }, schuleAbbrechen: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=false; zeigeDaten(); },
   paketLaden, kursNeu, ordnerWaehlen, ordnerFreigeben, dateiNeu, dateiOeffnen, dateiTrennen, kopieHerunterladen, dateiErneutVerbinden,
   dateiSpeichern: ()=>dateiSpeichernManuell(),
   zuVerwaltung: ()=>{ zeigeSeite('verwaltungSeite'); window.scrollTo(0,0); },
