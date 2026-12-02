@@ -1395,7 +1395,8 @@ const versionText = v => '0.'+v;
 const NEUERUNGEN = [
   {v:32, datum:'02.12.2026', punkte:[
     'Bewertungsbogen, eigener Text: Neuer Knopf „🎤 Diktieren“. Er setzt den Cursor ins Feld und zeigt, wie du die Diktierfunktion deines Geräts startest.',
-    'Neuer Knopf „✓ Mit KI prüfen“: Er kopiert eine Korrekturanweisung für Rechtschreib-, Grammatik- und Diktierfehler (ohne Schülernamen) und öffnet einen Chatbot deiner Wahl. Die Antwort fügst du ein und siehst vor dem Übernehmen genau, welche Wörter geändert wurden. Unklare Stellen markiert die KI mit [[…]].']},
+    'Neuer Knopf „✓ Mit KI prüfen“: Er kopiert eine Korrekturanweisung für Rechtschreib-, Grammatik- und Diktierfehler und öffnet einen Chatbot deiner Wahl. Die Antwort fügst du ein und siehst vor dem Übernehmen genau, welche Wörter geändert wurden. Unklare Stellen markiert die KI mit [[…]].',
+    'Fachbegriffe je Fach (im Prüfdialog oder unter „Daten & Einstellungen“) werden mitgeschickt, damit die KI sie richtig schreibt.']},
   {v:31, datum:'02.12.2026', punkte:[
     'Neuer Einrichtungsschritt „Schule festlegen“: FOSBOS Altötting–Mühldorf (Logo ist hinterlegt) oder eine andere FOSBOS in Bayern mit eigenem Schulnamen und, wenn gewünscht, eigenem Logo.',
     'Name und Logo stehen auf allen Ausdrucken und im Excel-Export. Ändern kannst du sie unter „Daten & Einstellungen“ → „Schule“.',
@@ -1699,6 +1700,13 @@ function schuleSpeichern(){
   toast('Schule gespeichert: '+schulName());
   if(A.seite==='start') einrichtungWeiter(); else zeigeDaten();
 }
+function fachbegriffeKarte(){
+  const faecher=[...new Set([...D.kurse.map(k=>k.fach), ...Object.keys(D.fachbegriffe||{})].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+  return `<div class="karte"><h2>Fachbegriffe für die KI-Prüfung</h2>
+    <p>Beim Knopf „✓ Mit KI prüfen“ im Bewertungsbogen werden diese Begriffe mitgeschickt, damit die KI Diktierfehler richtig auflöst. Ein Begriff pro Zeile, bekannte Fehlschreibungen optional in Klammern, z. B. „Kongruenz (nicht: Kongruent)“.</p>
+    ${faecher.length?faecher.map(f=>`<label class="feld" style="margin-top:10px">${esc(f)} <span class="muted" style="font-weight:400">(${fachbegriffe(f).length} Begriffe)</span><textarea data-fachbegriffe="${esc(f)}" rows="4" lang="de" placeholder="Ein Begriff pro Zeile">${esc((D.fachbegriffe||{})[f]||'')}</textarea></label>`).join(''):'<p class="muted">Lege zuerst einen Kurs an.</p>'}</div>`;
+}
+document.addEventListener('change', e=>{ const t=e.target.closest('[data-fachbegriffe]'); if(t){ fachbegriffeSetzen(t.dataset.fachbegriffe, t.value); toast('Fachbegriffe gespeichert.'); } });
 function schulKarte(){
   if(A.schuleAendern) return `<div class="karte"><h2>Schule</h2>${schuleFormular('daten')}</div>`;
   return `<div class="karte"><h2>Schule</h2>${schuleEingerichtet()?`<div class="schuleAnzeige">${schulLogo()?`<img src="${schulLogo()}" alt="Schullogo">`:''}<div><b>${esc(schulName())}</b><br><span class="klein muted">${schulLogo()?'Name und Logo erscheinen':'Kein Logo hinterlegt. Der Name erscheint'} auf allen Ausdrucken und im Excel-Export.</span></div></div>`:'<p>Noch keine Schule festgelegt.</p>'}
@@ -2289,14 +2297,11 @@ function diktatHinweis(){
   return 'Starte die Diktierfunktion deines Geräts bzw. deiner Tastatur und sprich.';
 }
 function diktieren(ta){ ta.focus(); const l=ta.value.length; ta.setSelectionRange(l,l); if(l && !/\s$/.test(ta.value)){ /* Leerzeichen erst beim Diktat */ } toast(diktatHinweis(), 9000); }
-function reEsc(t){ return t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
-function kiPseudo(text, s){
-  let t=text; if(!s) return t;
-  [[s.vn,'[Vorname]'],[s.nn,'[Nachname]']].forEach(([n,p])=>{ if(n && n.length>1) t=t.replace(new RegExp('(^|[^\\p{L}])'+reEsc(n)+'(?=$|[^\\p{L}]|s\\b)','giu'),(m,v)=>v+p); });
-  return t;
-}
-function kiEntPseudo(text, s){ return s ? text.replace(/\[Vorname\]/g, s.vn).replace(/\[Nachname\]/g, s.nn) : text; }
+// Fachbegriffe je Fach (in der Datendatei): eine Zeile pro Begriff, optional „(nicht: …)“ für bekannte Fehlschreibungen
+function fachbegriffe(fach){ return String(((D.fachbegriffe||{})[fach])||'').split(/\n|;/).map(x=>x.trim()).filter(Boolean); }
+function fachbegriffeSetzen(fach, text){ D.fachbegriffe=D.fachbegriffe||{}; const t=String(text||'').trim(); if(t) D.fachbegriffe[fach]=t; else delete D.fachbegriffe[fach]; geaendert(); }
 function kiAnweisung(text, fach){
+  const fb=fachbegriffe(fach);
   return `Bitte korrigiere den folgenden Text. Er wurde per Spracheingabe diktiert und ist Teil eines schulischen Wortgutachtens zu einer Prüfungsaufgabe${fach?` im Fach „${fach}“`:''}.
 
 Regeln:
@@ -2304,9 +2309,12 @@ Regeln:
 2. Korrigiere typische Diktierfehler: falsch erkannte oder ähnlich klingende Wörter, falsche Groß- und Kleinschreibung, falsch getrennte oder zusammengezogene Wörter, ausgeschriebene Satzzeichen wie „Komma“ oder „Punkt“, doppelte Wörter.
 3. Ist ein Satz unverständlich oder ein Wort nicht sicher zu erschließen, rate nicht, sondern setze die Stelle in [[doppelte eckige Klammern]].
 4. Ändere nichts am Inhalt, an der Bewertung, am Stil oder an Fachbegriffen. Formuliere nicht um, kürze nichts und ergänze nichts.
-5. Lass Platzhalter wie [Vorname] und [Nachname] unverändert.
-6. Antworte ausschließlich mit dem korrigierten Text, ohne Einleitung, Erklärung oder Anführungszeichen.
-
+${fb.length?`5. Verwende die Fachbegriffe aus der Liste unten in genau dieser Schreibweise. Klingt ein Wort im Text wie einer dieser Begriffe oder ähnelt ihm (typischer Diktierfehler), ersetze es durch den Begriff aus der Liste. Angaben wie „(nicht: …)“ nennen bekannte Fehlschreibungen.
+6.`:'5.'} Antworte ausschließlich mit dem korrigierten Text, ohne Einleitung, Erklärung oder Anführungszeichen.
+${fb.length?`
+Fachbegriffe:
+${fb.map(x=>'- '+x).join('\n')}
+`:''}
 Text:
 """
 ${text}
@@ -2333,31 +2341,35 @@ function textVergleich(alt, neu){
 async function kiPruefen(ta){
   const original=ta.value.trim();
   if(!original){ toast('Das Feld ist noch leer. Erst diktieren oder schreiben, dann prüfen.'); ta.focus(); return; }
-  const {k}=bogenAktuell(), s=k && k.schueler.find(x=>x.id===bogenSid);
-  const pseudo=kiPseudo(original, s), anweisung=kiAnweisung(pseudo, k&&k.fach);
+  const {k}=bogenAktuell(), fach=(k&&k.fach)||'';
+  let anweisung=kiAnweisung(original, fach);
   const wahl=lsGet('notenliste-ki')||'lechat';
   const html=`<div class="kiDlg">
-    <p class="klein" style="margin:0">So geht's: <b>1.</b> „Kopieren &amp; öffnen“ klicken, <b>2.</b> im Chatbot einfügen (⌘/Strg + V) und absenden, <b>3.</b> die Antwort kopieren und unten einfügen. Der Schülername wird vorher durch [Vorname]/[Nachname] ersetzt.</p>
+    <p class="klein" style="margin:0">So geht's: <b>1.</b> „Kopieren &amp; öffnen“ klicken, <b>2.</b> im Chatbot einfügen (⌘/Strg + V) und absenden, <b>3.</b> die Antwort kopieren und unten einfügen.</p>
     <div class="zeile" style="gap:8px;align-items:end">
       <label class="feld" style="flex:1;min-width:220px">Chatbot<select id="kiDienst">${Object.entries(KI_DIENSTE).map(([id,d])=>`<option value="${id}"${id===wahl?' selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
       <button type="button" class="primary" id="kiKopieren">1. Kopieren &amp; öffnen</button>
     </div>
-    <details class="klein"><summary style="cursor:pointer">Anweisung ansehen</summary><pre class="kiAnw">${esc(anweisung)}</pre></details>
+    <details class="klein"${fachbegriffe(fach).length?'':' open'}><summary style="cursor:pointer">Fachbegriffe${fach?` für „${esc(fach)}“`:''} <span id="kiFbAnz">(${fachbegriffe(fach).length})</span></summary>
+      <textarea id="kiFb" rows="5" lang="de" style="margin-top:6px;width:100%" placeholder="Ein Begriff pro Zeile, z. B.&#10;Empathie&#10;Kongruenz (nicht: Kongruent)&#10;Schulz von Thun&#10;Vier-Seiten-Modell">${esc((D.fachbegriffe||{})[fach]||'')}</textarea>
+      <span class="muted">Werden mitgeschickt, damit die KI sie richtig schreibt. Gilt für alle Kurse in diesem Fach. Auch unter „Daten &amp; Einstellungen“ bearbeitbar.</span></details>
+    <details class="klein"><summary style="cursor:pointer">Anweisung ansehen</summary><pre class="kiAnw" id="kiAnwText">${esc(anweisung)}</pre></details>
     <label class="feld">3. Korrigierten Text hier einfügen<textarea id="kiAntwort" rows="5" lang="de" placeholder="Antwort des Chatbots hier einfügen …"></textarea></label>
     <div class="zeile" style="gap:8px"><button type="button" class="klein" id="kiEinfuegen">Aus Zwischenablage einfügen</button></div>
     <div id="kiVergleichBox" hidden><div class="klein muted" style="margin:6px 0 4px">Änderungen: <del>entfernt</del> · <ins>neu</ins> · <mark>[[unklar]]</mark></div><div id="kiVergleich" class="kiVergleich"></div><p id="kiUnklar" class="klein" style="color:var(--err);margin:6px 0 0" hidden></p></div>
-    <p class="klein muted" style="margin:6px 0 0">Datenschutz: Es werden nur der Text und das Fach übertragen. Ob die Nutzung eines Chatbots an deiner Schule erlaubt ist, klärt der Datenschutzbeauftragte. Le Chat (Mistral) ist ein Anbieter mit Sitz in der EU.</p>
+    <p class="klein muted" style="margin:6px 0 0">Datenschutz: Es werden nur der Text, das Fach und die Fachbegriffe übertragen. Ob die Nutzung eines Chatbots an deiner Schule erlaubt ist, klärt der Datenschutzbeauftragte. Le Chat (Mistral) ist ein Anbieter mit Sitz in der EU.</p>
   </div>`;
   let antwort='';
   const fP=dialog('Text mit KI prüfen', '', [{t:'Abbrechen',w:false},{t:'Korrektur übernehmen',w:true,p:true,pruef:()=>{ if(!antwort.trim()){ toast('Bitte zuerst die Antwort des Chatbots einfügen.'); $('kiAntwort').focus(); return false; } return true; }}], html);
   const box=$('kiAntwort');
-  const aktualisieren=()=>{ antwort=kiEntPseudo(box.value.trim().replace(/^["„“»]+|["“”«]+$/g,'').trim(), s);
+  const aktualisieren=()=>{ antwort=box.value.trim().replace(/^["„“»]+|["“”«]+$/g,'').trim();
     $('kiVergleichBox').hidden=!antwort; if(!antwort) return;
     $('kiVergleich').innerHTML=textVergleich(original, antwort);
     const u=(antwort.match(/\[\[.*?\]\]/g)||[]).length; $('kiUnklar').hidden=!u;
     $('kiUnklar').textContent=u?`Die KI hat ${u} Stelle${u>1?'n':''} als unklar markiert ([[…]]). Bitte nach dem Übernehmen selbst korrigieren.`:''; };
   box.addEventListener('input', aktualisieren);
   $('kiDienst').addEventListener('change', e=>lsSet('notenliste-ki', e.target.value));
+  $('kiFb').addEventListener('input', e=>{ fachbegriffeSetzen(fach, e.target.value); anweisung=kiAnweisung(original, fach); $('kiAnwText').textContent=anweisung; $('kiFbAnz').textContent=`(${fachbegriffe(fach).length})`; });
   $('kiKopieren').addEventListener('click', ()=>{
     const d=KI_DIENSTE[$('kiDienst').value]||KI_DIENSTE.lechat;
     lsSet('notenliste-ki', $('kiDienst').value);
@@ -3182,6 +3194,7 @@ function zeigeDaten(){
   </div>
   <div class="karte"><h2>Lehrkraft</h2><div class="zeile"><label class="feld" style="max-width:320px;flex:1">Name (für Ausdrucke)<input id="lehrkraftFeld" value="${esc(D.lehrkraft||'')}"></label></div></div>
   ${schulKarte()}
+  ${fachbegriffeKarte()}
   ${refVorlagenKarte()}
   ${darstellungKarte()}
   <div class="karte"><h2>Verwaltung</h2><p>Für die Lehrkraft, die die Schülerlisten für die Schule vorbereitet: Schuljahrespaket aus einer Excel-Liste erstellen.</p><div class="zeile"><button data-aktion="zuVerwaltung">Zur Verwaltung …</button></div></div>
