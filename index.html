@@ -257,6 +257,9 @@ dialog.bogen .inhalt{max-height:78vh;padding:18px 22px 6px}
 .bogenEigen textarea{display:block;width:100%;margin-top:4px;min-height:64px;font-size:13.5px;font-weight:400;resize:vertical}
 .bogenEigenKnoepfe{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 0}
 .kiDlg{display:grid;gap:10px}
+.kiStatus{font-size:14px;font-weight:600;flex:1;min-width:200px}
+.kiStatus.ok{color:var(--ok,#1a7f37)} .kiStatus.fehler{color:var(--err);font-weight:500}
+.kiApiForm{display:grid;gap:10px;max-width:640px}
 .kiDlg pre.kiAnw{white-space:pre-wrap;font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;max-height:180px;overflow:auto}
 .kiVergleich{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.5;white-space:pre-wrap;max-height:220px;overflow:auto}
 .kiVergleich del,.kiDlg del{background:#fde2e2;color:#a40000;text-decoration:line-through}
@@ -1389,10 +1392,13 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 32;
+const APP_VERSION = 33;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:33, datum:'02.12.2026', punkte:[
+    'KI-Prüfung jetzt auch automatisch: Unter „Daten & Einstellungen“ → „KI-Prüfung“ wählst du „Automatisch über API“, einen Anbieter (Claude, Mistral, Gemini, ChatGPT oder OpenRouter) und hinterlegst deinen API-Schlüssel. Der Text wird dann direkt geprüft, und du bestätigst nur noch die markierten Änderungen.',
+    'Der API-Schlüssel bleibt nur in diesem Browser auf diesem Gerät und kommt nicht in die Datendatei. Mit „Verbindung testen“ prüfst du die Einstellung. Ohne Schlüssel funktioniert weiterhin der Weg über die Zwischenablage.']},
   {v:32, datum:'02.12.2026', punkte:[
     'Bewertungsbogen, eigener Text: Neuer Knopf „🎤 Diktieren“. Er setzt den Cursor ins Feld und zeigt, wie du die Diktierfunktion deines Geräts startest.',
     'Neuer Knopf „✓ Mit KI prüfen“: Er kopiert eine Korrekturanweisung für Rechtschreib-, Grammatik- und Diktierfehler und öffnet einen Chatbot deiner Wahl. Die Antwort fügst du ein und siehst vor dem Übernehmen genau, welche Wörter geändert wurden. Unklare Stellen markiert die KI mit [[…]].',
@@ -2338,29 +2344,109 @@ function textVergleich(alt, neu){
   while(j<m){ h+=/\S/.test(b[j])?`<ins>${mark(b[j])}</ins>`:esc(b[j]); j++; }
   return h;
 }
+/* ---- KI-Prüfung automatisch über API (eigener Schlüssel, nur auf diesem Gerät gespeichert) ---- */
+const KI_API = {
+  anthropic: { name:'Claude (Anthropic)', modell:'claude-haiku-5-5', schluesselUrl:'https://console.anthropic.com/settings/keys', hinweis:'Nur bezahlt (Guthaben aufladen). Eingaben werden nicht zum Training verwendet.' },
+  mistral:   { name:'Mistral (EU-Anbieter)', modell:'mistral-small-latest', schluesselUrl:'https://console.mistral.ai/api-keys', hinweis:'Kostenloser „Experiment“-Plan möglich: Dann in der Admin-Konsole unter „Privacy“ das Training mit deinen Daten abschalten. Im Bezahlplan „Scale“ ist das Training standardmäßig aus.' },
+  gemini:    { name:'Gemini (Google)', modell:'gemini-flash-latest', schluesselUrl:'https://aistudio.google.com/apikey', hinweis:'In der EU nur mit Abrechnung (bezahltes Konto) erlaubt.' },
+  openai:    { name:'ChatGPT (OpenAI)', modell:'gpt-5-mini', schluesselUrl:'https://platform.openai.com/api-keys', hinweis:'Nur bezahlt. Direkte Aufrufe aus dem Browser werden von OpenAI teils blockiert – mit „Verbindung testen“ prüfen.' },
+  openrouter:{ name:'OpenRouter (Vermittler für viele Modelle)', modell:'mistralai/mistral-small-3.2-24b-instruct', schluesselUrl:'https://openrouter.ai/keys', hinweis:'Ein Schlüssel für Modelle vieler Anbieter (z. B. Mistral, OpenAI). Datenschutz hängt vom gewählten Modell ab.' }
+};
+function kiApiEinst(){ let x={}; try{ x=JSON.parse(lsGet('notenliste-ki-api')||'{}'); }catch(e){} x.anbieter=x.anbieter||'mistral'; x.schluessel=x.schluessel||{}; x.modell=x.modell||{}; return x; }
+function kiApiSpeichern(x){ lsSet('notenliste-ki-api', JSON.stringify(x)); }
+function kiAuto(){ const x=kiApiEinst(); return x.modus==='auto' && !!x.schluessel[x.anbieter]; }
+async function kiApiAufruf(prompt, einst){
+  const x=einst||kiApiEinst(), a=x.anbieter, key=(x.schluessel[a]||'').trim(), modell=(x.modell[a]||'').trim()||KI_API[a].modell;
+  if(!key) throw new Error('Kein API-Schlüssel hinterlegt.');
+  const ctrl=new AbortController(), t=setTimeout(()=>ctrl.abort(), 60000);
+  let url, opt;
+  const chat=(u,extra)=>{ url=u; opt={method:'POST', headers:{'content-type':'application/json','authorization':'Bearer '+key,...(extra||{})}, body:JSON.stringify(Object.assign({model:modell, messages:[{role:'user',content:prompt}]}, a==='openai'?{}:{temperature:0}))}; };
+  if(a==='anthropic'){ url='https://api.anthropic.com/v1/messages'; opt={method:'POST', headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}, body:JSON.stringify({model:modell, max_tokens:2000, temperature:0, messages:[{role:'user',content:prompt}]})}; }
+  else if(a==='gemini'){ url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modell)}:generateContent`; opt={method:'POST', headers:{'content-type':'application/json','x-goog-api-key':key}, body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}], generationConfig:{temperature:0}})}; }
+  else if(a==='mistral') chat('https://api.mistral.ai/v1/chat/completions');
+  else if(a==='openai') chat('https://api.openai.com/v1/chat/completions');
+  else if(a==='openrouter') chat('https://openrouter.ai/api/v1/chat/completions', {'X-Title':'Notenliste'});
+  let r;
+  try{ r=await fetch(url, Object.assign(opt,{signal:ctrl.signal})); }
+  catch(e){ clearTimeout(t); throw new Error(e.name==='AbortError' ? 'Keine Antwort nach 60 Sekunden.' : `Keine Verbindung zu ${KI_API[a].name}. Entweder bist du offline oder der Anbieter erlaubt keine Aufrufe direkt aus dem Browser. Wähle dann einen anderen Anbieter (z. B. Claude oder Gemini) oder den Weg über die Zwischenablage.`); }
+  clearTimeout(t);
+  let d={}; try{ d=await r.json(); }catch(e){}
+  if(!r.ok){
+    const m=(d.error&&(d.error.message||d.error.type))||d.message||d.detail||'';
+    if(r.status===401||r.status===403) throw new Error('Der API-Schlüssel wurde abgelehnt (ungültig oder ohne Berechtigung).'+(m?' – '+m:''));
+    if(r.status===429) throw new Error('Limit oder Guthaben beim Anbieter erschöpft. Bitte später erneut versuchen.'+(m?' – '+m:''));
+    if(r.status===404) throw new Error(`Das Modell „${modell}“ wurde nicht gefunden. Bitte in den Einstellungen ein gültiges Modell eintragen.`+(m?' – '+m:''));
+    throw new Error(`Fehler ${r.status} von ${KI_API[a].name}.`+(m?' – '+m:''));
+  }
+  let text='';
+  if(a==='anthropic') text=(d.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
+  else if(a==='gemini') text=(((d.candidates||[])[0]||{}).content||{parts:[]}).parts.map(p=>p.text||'').join('');
+  else { const c=((d.choices||[])[0]||{}).message||{}; text=typeof c.content==='string'?c.content:(c.content||[]).map(p=>p.text||'').join(''); }
+  text=String(text||'').trim();
+  if(!text) throw new Error('Die KI hat keinen Text zurückgegeben.');
+  return text;
+}
+function kiKarte(){
+  const x=kiApiEinst(), a=x.anbieter, info=KI_API[a];
+  return `<div class="karte" id="kiKarte"><h2>KI-Prüfung</h2>
+    <p>Für den Knopf „✓ Mit KI prüfen“ im Bewertungsbogen. Diese Einstellungen gelten nur für dieses Gerät; der API-Schlüssel wird nur in diesem Browser gespeichert, nicht in der Datendatei.</p>
+    <div style="margin:6px 0 10px"><span class="terminWahl"><button class="klein${x.modus!=='auto'?' an':''}" data-kimodus="manuell">Über die Zwischenablage (kostenlos)</button><button class="klein${x.modus==='auto'?' an':''}" data-kimodus="auto">Automatisch über API</button></span></div>
+    ${x.modus==='auto'?`<div class="kiApiForm">
+      <label class="feld">Anbieter<select data-kiapi="anbieter">${Object.entries(KI_API).map(([id,v])=>`<option value="${id}"${id===a?' selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+      <label class="feld">API-Schlüssel<input type="password" autocomplete="off" spellcheck="false" data-kiapi="schluessel" value="${esc(x.schluessel[a]||'')}" placeholder="Schlüssel hier einfügen"></label>
+      <label class="feld">Modell <span class="muted" style="font-weight:400">(leer = ${esc(info.modell)})</span><input data-kiapi="modell" spellcheck="false" value="${esc(x.modell[a]||'')}" placeholder="${esc(info.modell)}"></label>
+      <p class="klein muted" style="margin:0">${esc(info.hinweis)} <a href="${info.schluesselUrl}" target="_blank" rel="noopener">Schlüssel erstellen ↗</a></p>
+      <div class="zeile"><button data-aktion="kiTesten">Verbindung testen</button><span id="kiTestErg" class="klein"></span></div>
+    </div>`:'<p class="klein muted" style="margin:0">Die Anweisung wird kopiert und ein Chatbot deiner Wahl geöffnet; die Antwort fügst du selbst wieder ein.</p>'}
+    <p class="klein muted" style="margin:8px 0 0">Übertragen werden nur der Text, das Fach und die Fachbegriffe. Ob die Nutzung an deiner Schule erlaubt ist, klärt der Datenschutzbeauftragte.</p></div>`;
+}
+document.addEventListener('click', e=>{
+  const m=e.target.closest('[data-kimodus]'); if(!m) return;
+  const x=kiApiEinst(); x.modus=m.dataset.kimodus; kiApiSpeichern(x); zeigeDaten();
+});
+document.addEventListener('change', e=>{
+  const el=e.target.closest('[data-kiapi]'); if(!el) return;
+  const x=kiApiEinst(), f=el.dataset.kiapi;
+  if(f==='anbieter'){ x.anbieter=el.value; kiApiSpeichern(x); zeigeDaten(); return; }
+  if(f==='schluessel'){ x.schluessel[x.anbieter]=el.value.trim(); if(!x.schluessel[x.anbieter]) delete x.schluessel[x.anbieter]; }
+  if(f==='modell'){ x.modell[x.anbieter]=el.value.trim(); if(!x.modell[x.anbieter]) delete x.modell[x.anbieter]; }
+  kiApiSpeichern(x); toast('Gespeichert (nur auf diesem Gerät).');
+});
+async function kiTesten(){
+  // aktuelle Feldwerte übernehmen, auch ohne vorheriges „change“
+  const x=kiApiEinst(); document.querySelectorAll('#kiKarte [data-kiapi]').forEach(el=>{ const f=el.dataset.kiapi, v=el.value.trim();
+    if(f==='schluessel'){ if(v) x.schluessel[x.anbieter]=v; else delete x.schluessel[x.anbieter]; } if(f==='modell'){ if(v) x.modell[x.anbieter]=v; else delete x.modell[x.anbieter]; } });
+  kiApiSpeichern(x);
+  const erg=$('kiTestErg'); erg.style.color=''; erg.textContent='⏳ Teste …';
+  try{ const t=await kiApiAufruf('Antworte nur mit dem Wort: OK', x); erg.style.color='var(--ok,#1a7f37)'; erg.textContent=`✓ Verbindung klappt (Antwort: „${t.slice(0,40)}“).`; }
+  catch(err){ erg.style.color='var(--err)'; erg.textContent='✗ '+err.message; }
+}
 async function kiPruefen(ta){
   const original=ta.value.trim();
   if(!original){ toast('Das Feld ist noch leer. Erst diktieren oder schreiben, dann prüfen.'); ta.focus(); return; }
-  const {k}=bogenAktuell(), fach=(k&&k.fach)||'';
+  const {k}=bogenAktuell(), fach=(k&&k.fach)||'', auto=kiAuto(), api=kiApiEinst();
   let anweisung=kiAnweisung(original, fach);
   const wahl=lsGet('notenliste-ki')||'lechat';
   const html=`<div class="kiDlg">
-    <p class="klein" style="margin:0">So geht's: <b>1.</b> „Kopieren &amp; öffnen“ klicken, <b>2.</b> im Chatbot einfügen (⌘/Strg + V) und absenden, <b>3.</b> die Antwort kopieren und unten einfügen.</p>
-    <div class="zeile" style="gap:8px;align-items:end">
-      <label class="feld" style="flex:1;min-width:220px">Chatbot<select id="kiDienst">${Object.entries(KI_DIENSTE).map(([id,d])=>`<option value="${id}"${id===wahl?' selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
-      <button type="button" class="primary" id="kiKopieren">1. Kopieren &amp; öffnen</button>
+    ${auto?`<div class="zeile" style="gap:8px;align-items:center"><span id="kiStatus" class="kiStatus">⏳ Wird von ${esc(KI_API[api.anbieter].name)} geprüft …</span><button type="button" class="klein" id="kiNochmal" hidden>Erneut prüfen</button><button type="button" class="link klein" id="kiZuManuell">Stattdessen über die Zwischenablage</button></div>`:''}
+    <div id="kiManuell"${auto?' hidden':''}>
+      <p class="klein" style="margin:0 0 8px">So geht's: <b>1.</b> „Kopieren &amp; öffnen“ klicken, <b>2.</b> im Chatbot einfügen (⌘/Strg + V) und absenden, <b>3.</b> die Antwort kopieren und unten einfügen.${auto?'':' Automatisch geht es mit eigenem API-Schlüssel (Daten &amp; Einstellungen → KI-Prüfung).'}</p>
+      <div class="zeile" style="gap:8px;align-items:end">
+        <label class="feld" style="flex:1;min-width:220px">Chatbot<select id="kiDienst">${Object.entries(KI_DIENSTE).map(([id,d])=>`<option value="${id}"${id===wahl?' selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
+        <button type="button" class="primary" id="kiKopieren">1. Kopieren &amp; öffnen</button>
+      </div>
+      <div class="zeile" style="gap:8px;margin-top:8px"><button type="button" class="klein" id="kiEinfuegen">3. Antwort aus Zwischenablage einfügen</button></div>
     </div>
     <details class="klein"${fachbegriffe(fach).length?'':' open'}><summary style="cursor:pointer">Fachbegriffe${fach?` für „${esc(fach)}“`:''} <span id="kiFbAnz">(${fachbegriffe(fach).length})</span></summary>
       <textarea id="kiFb" rows="5" lang="de" style="margin-top:6px;width:100%" placeholder="Ein Begriff pro Zeile, z. B.&#10;Empathie&#10;Kongruenz (nicht: Kongruent)&#10;Schulz von Thun&#10;Vier-Seiten-Modell">${esc((D.fachbegriffe||{})[fach]||'')}</textarea>
-      <span class="muted">Werden mitgeschickt, damit die KI sie richtig schreibt. Gilt für alle Kurse in diesem Fach. Auch unter „Daten &amp; Einstellungen“ bearbeitbar.</span></details>
+      <span class="muted">Werden mitgeschickt, damit die KI sie richtig schreibt. Gilt für alle Kurse in diesem Fach. Auch unter „Daten &amp; Einstellungen“ bearbeitbar.${auto?' Nach einer Änderung „Erneut prüfen“.':''}</span></details>
     <details class="klein"><summary style="cursor:pointer">Anweisung ansehen</summary><pre class="kiAnw" id="kiAnwText">${esc(anweisung)}</pre></details>
-    <label class="feld">3. Korrigierten Text hier einfügen<textarea id="kiAntwort" rows="5" lang="de" placeholder="Antwort des Chatbots hier einfügen …"></textarea></label>
-    <div class="zeile" style="gap:8px"><button type="button" class="klein" id="kiEinfuegen">Aus Zwischenablage einfügen</button></div>
     <div id="kiVergleichBox" hidden><div class="klein muted" style="margin:6px 0 4px">Änderungen: <del>entfernt</del> · <ins>neu</ins> · <mark>[[unklar]]</mark></div><div id="kiVergleich" class="kiVergleich"></div><p id="kiUnklar" class="klein" style="color:var(--err);margin:6px 0 0" hidden></p></div>
-    <p class="klein muted" style="margin:6px 0 0">Datenschutz: Es werden nur der Text, das Fach und die Fachbegriffe übertragen. Ob die Nutzung eines Chatbots an deiner Schule erlaubt ist, klärt der Datenschutzbeauftragte. Le Chat (Mistral) ist ein Anbieter mit Sitz in der EU.</p>
+    <label class="feld" id="kiAntwortFeld"${auto?' hidden':''}>Korrigierter Text${auto?' (bei Bedarf noch anpassen)':''}<textarea id="kiAntwort" rows="5" lang="de" spellcheck="true" placeholder="Antwort des Chatbots hier einfügen …"></textarea></label>
+    <p class="klein muted" style="margin:6px 0 0">Datenschutz: Es werden nur der Text, das Fach und die Fachbegriffe übertragen. Ob die Nutzung an deiner Schule erlaubt ist, klärt der Datenschutzbeauftragte.</p>
   </div>`;
   let antwort='';
-  const fP=dialog('Text mit KI prüfen', '', [{t:'Abbrechen',w:false},{t:'Korrektur übernehmen',w:true,p:true,pruef:()=>{ if(!antwort.trim()){ toast('Bitte zuerst die Antwort des Chatbots einfügen.'); $('kiAntwort').focus(); return false; } return true; }}], html);
+  const fP=dialog('Text mit KI prüfen', '', [{t:'Verwerfen',w:false},{t:'Korrektur übernehmen',w:true,p:true,pruef:()=>{ if(!antwort.trim()){ toast(auto&&$('kiManuell').hidden?'Bitte warten, bis die Prüfung fertig ist.':'Bitte zuerst die Antwort des Chatbots einfügen.'); return false; } return true; }}], html);
   const box=$('kiAntwort');
   const aktualisieren=()=>{ antwort=box.value.trim().replace(/^["„“»]+|["“”«]+$/g,'').trim();
     $('kiVergleichBox').hidden=!antwort; if(!antwort) return;
@@ -2370,11 +2456,11 @@ async function kiPruefen(ta){
   box.addEventListener('input', aktualisieren);
   $('kiDienst').addEventListener('change', e=>lsSet('notenliste-ki', e.target.value));
   $('kiFb').addEventListener('input', e=>{ fachbegriffeSetzen(fach, e.target.value); anweisung=kiAnweisung(original, fach); $('kiAnwText').textContent=anweisung; $('kiFbAnz').textContent=`(${fachbegriffe(fach).length})`; });
+  const zuManuell=()=>{ $('kiManuell').hidden=false; $('kiAntwortFeld').hidden=false; };
   $('kiKopieren').addEventListener('click', ()=>{
     const d=KI_DIENSTE[$('kiDienst').value]||KI_DIENSTE.lechat;
     lsSet('notenliste-ki', $('kiDienst').value);
-    let ok=true;
-    try{ navigator.clipboard.writeText(anweisung).catch(()=>{ ok=false; toast('Kopieren hat nicht geklappt. Bitte „Anweisung ansehen“ öffnen und den Text von Hand kopieren.', 8000); }); }catch(e){ ok=false; }
+    try{ navigator.clipboard.writeText(anweisung).catch(()=>toast('Kopieren hat nicht geklappt. Bitte „Anweisung ansehen“ öffnen und den Text von Hand kopieren.', 8000)); }catch(e){}
     window.open(d.url, '_blank', 'noopener');
     toast('Anweisung kopiert. Im Chatbot einfügen (⌘/Strg + V) und absenden.', 6000);
     box.focus();
@@ -2383,8 +2469,23 @@ async function kiPruefen(ta){
     try{ box.value=await navigator.clipboard.readText(); aktualisieren(); }
     catch(e){ toast('Kein Zugriff auf die Zwischenablage. Bitte mit ⌘/Strg + V ins Feld einfügen.', 6000); box.focus(); }
   });
+  if(auto){
+    const st=$('kiStatus'), nochmal=$('kiNochmal');
+    $('kiZuManuell').addEventListener('click', zuManuell);
+    const pruefen=async()=>{
+      st.className='kiStatus'; st.textContent=`⏳ Wird von ${KI_API[api.anbieter].name} geprüft …`; nochmal.hidden=true;
+      try{ const t=await kiApiAufruf(anweisung); if(!$('dlg').open) return;
+        box.value=t; aktualisieren(); $('kiAntwortFeld').hidden=false;
+        const gleich=antwort===original;
+        st.className='kiStatus ok'; st.textContent=gleich?'✓ Geprüft: keine Fehler gefunden.':'✓ Geprüft. Bitte die Änderungen ansehen und bestätigen.'; nochmal.hidden=false;
+      }catch(err){ if(!$('dlg').open) return; st.className='kiStatus fehler'; st.textContent='✗ '+err.message; nochmal.hidden=false; zuManuell(); }
+    };
+    nochmal.addEventListener('click', pruefen);
+    pruefen();
+  }
   const ok=await fP;
   if(!ok || !antwort) return;
+  if(antwort===ta.value.trim()) return;
   ta.value=antwort; ta.dispatchEvent(new Event('input', {bubbles:true}));
   toast('Korrigierter Text übernommen.');
 }
@@ -3195,6 +3296,7 @@ function zeigeDaten(){
   <div class="karte"><h2>Lehrkraft</h2><div class="zeile"><label class="feld" style="max-width:320px;flex:1">Name (für Ausdrucke)<input id="lehrkraftFeld" value="${esc(D.lehrkraft||'')}"></label></div></div>
   ${schulKarte()}
   ${fachbegriffeKarte()}
+  ${kiKarte()}
   ${refVorlagenKarte()}
   ${darstellungKarte()}
   <div class="karte"><h2>Verwaltung</h2><p>Für die Lehrkraft, die die Schülerlisten für die Schule vorbereitet: Schuljahrespaket aus einer Excel-Liste erstellen.</p><div class="zeile"><button data-aktion="zuVerwaltung">Zur Verwaltung …</button></div></div>
@@ -3434,7 +3536,7 @@ function druckNachweis(){
 /* ================= Aktionen ================= */
 const AKTIONEN = {
   kryptoEinrichten, kryptoPasswort, passkeyNeu, kryptoAus,
-  schulLogoWaehlen, schulLogoEntfernen: ()=>{ if(SCHUL_ENTWURF){ delete SCHUL_ENTWURF.logo; delete SCHUL_ENTWURF.lb; delete SCHUL_ENTWURF.lh; schuleNeuZeichnen(); } }, schuleSpeichern, schuleAendern: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=true; zeigeDaten(); }, schuleAbbrechen: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=false; zeigeDaten(); },
+  kiTesten, schulLogoWaehlen, schulLogoEntfernen: ()=>{ if(SCHUL_ENTWURF){ delete SCHUL_ENTWURF.logo; delete SCHUL_ENTWURF.lb; delete SCHUL_ENTWURF.lh; schuleNeuZeichnen(); } }, schuleSpeichern, schuleAendern: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=true; zeigeDaten(); }, schuleAbbrechen: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=false; zeigeDaten(); },
   paketLaden, kursNeu, ordnerWaehlen, ordnerFreigeben, dateiNeu, dateiOeffnen, dateiTrennen, kopieHerunterladen, dateiErneutVerbinden,
   dateiSpeichern: ()=>dateiSpeichernManuell(),
   zuVerwaltung: ()=>{ zeigeSeite('verwaltungSeite'); window.scrollTo(0,0); },
