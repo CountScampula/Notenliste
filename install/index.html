@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notenliste installieren</title>
+<link rel="icon" href="../icon-192.png">
+<style>
+  :root{--bg:#f5f4f0;--panel:#fff;--ink:#1f2328;--muted:#646b73;--line:#dedbd3;--accent:#1d5c63;--accent-soft:#e3efef;--warn:#a4501a;--warn-soft:#fbeee4}
+  @media (prefers-color-scheme: dark){:root{--bg:#16191c;--panel:#1f2327;--ink:#e8e6e1;--muted:#9aa1a8;--line:#33383d;--accent:#5fb3bb;--accent-soft:#1d3236;--warn:#e0a070;--warn-soft:#3a2a1f}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 system-ui,"Segoe UI",-apple-system,sans-serif}
+  main{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  header{display:flex;gap:16px;align-items:center;margin-bottom:8px}
+  header img{width:64px;height:64px;border-radius:14px}
+  h1{margin:0;font-size:26px}
+  .unter{color:var(--muted);margin:2px 0 0}
+  nav{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 8px}
+  nav a{padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);text-decoration:none;font-size:14px}
+  nav a:hover{border-color:var(--accent)}
+  section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin:18px 0}
+  h2{margin:0 0 10px;font-size:20px}
+  h3{margin:18px 0 6px;font-size:16px}
+  ol,ul{padding-left:22px;margin:6px 0}
+  li{margin:5px 0}
+  .empf{display:inline-block;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+  .knopf{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;padding:9px 18px;border-radius:9px;margin:6px 8px 6px 0}
+  .knopf.zweit{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  .hinweis{background:var(--warn-soft);border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin:12px 0;font-size:14.5px}
+  .leise{color:var(--muted);font-size:14px}
+  kbd,code{font:13px ui-monospace,Consolas,monospace;background:var(--accent-soft);border-radius:5px;padding:1px 5px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="../icon-192.png" alt="">
+    <div>
+      <h1>Notenliste installieren</h1>
+      <p class="unter">So richtest du die Notenliste als eigenes Programm ein. Deine Noten bleiben dabei immer auf deinem Gerät.</p>
+    </div>
+  </header>
+
+  <a class="knopf" href="../">Notenliste öffnen</a>
+
+  <nav>
+    <a href="#windows">Windows</a>
+    <a href="#mac">Mac</a>
+    <a href="#ipad">iPad</a>
+  </nav>
+
+  <section id="windows">
+    <h2>Windows</h2>
+
+    <h3>Weg 1: direkt in Edge oder Chrome <span class="empf">empfohlen</span></h3>
+    <ol>
+      <li>Öffne die Notenliste in <b>Microsoft Edge</b> oder <b>Google Chrome</b> (nicht in Firefox).</li>
+      <li>Klicke oben auf der Startseite der Notenliste auf <b>„Jetzt installieren“</b>.</li>
+      <li>Bestätige im kleinen Fenster des Browsers mit <b>„Installieren“</b>.</li>
+      <li>Fertig. Die Notenliste hat jetzt ein eigenes Symbol im Startmenü und startet wie ein normales Programm.</li>
+    </ol>
+
+    <h3>Weg 2: mit der Installationshilfe</h3>
+    <p>Wenn Weg 1 nicht klappt, z. B. weil der Knopf nicht erscheint oder du normalerweise mit Firefox arbeitest:</p>
+    <a class="knopf zweit" href="Notenliste-Installationshilfe.zip" download>Installationshilfe herunterladen (ZIP)</a>
+    <ol>
+      <li>Öffne die heruntergeladene ZIP-Datei und ziehe alle Dateien in einen beliebigen Ordner, z. B. auf den Desktop.</li>
+      <li>Doppelklicke auf <b>Notenliste-installieren.cmd</b>.</li>
+      <li>Erscheint „Der Computer wurde durch Windows geschützt“: Klicke auf <b>„Weitere Informationen“</b> und dann auf <b>„Trotzdem ausführen“</b>.</li>
+      <li>Wähle im schwarzen Fenster:
+        <ul>
+          <li><kbd>1</kbd> Die Notenliste öffnet sich im passenden Browser. Dort klickst du auf „Jetzt installieren“.</li>
+          <li><kbd>2</kbd> Falls das Installieren gesperrt ist: Die Hilfe legt eine Verknüpfung auf dem Desktop und im Startmenü an. Die Notenliste öffnet sich dann in einem eigenen Fenster.</li>
+        </ul>
+      </li>
+    </ol>
+    <p class="leise">Die Installationshilfe braucht keine Administratorrechte und schreibt nur in dein eigenes Benutzerprofil. Sie sucht Edge, Chrome, Brave, Vivaldi oder Chromium und nimmt deinen Standardbrowser, wenn er passt.</p>
+    <div class="hinweis">Lässt der Rechner gar nichts zu, öffne die Notenliste einfach im Browser über die Adresse <b>countscampula.github.io/Notenliste</b> und setze ein Lesezeichen.</div>
+  </section>
+
+  <section id="mac">
+    <h2>Mac</h2>
+    <h3>In Chrome oder Edge <span class="empf">empfohlen</span></h3>
+    <ol>
+      <li>Öffne die Notenliste in <b>Google Chrome</b> oder <b>Microsoft Edge</b>.</li>
+      <li>Klicke oben auf der Startseite auf <b>„Jetzt installieren“</b> und bestätige mit „Installieren“.</li>
+      <li>Die Notenliste liegt jetzt im Ordner Programme bzw. im Launchpad und lässt sich im Dock behalten.</li>
+    </ol>
+    <h3>In Safari</h3>
+    <ol>
+      <li>Öffne die Notenliste in Safari und wähle in der Menüleiste <b>Ablage → „Zum Dock hinzufügen …“</b>.</li>
+      <li>Bestätige mit „Hinzufügen“.</li>
+    </ol>
+    <p class="leise">Nur Chrome und Edge können automatisch in deine Datendatei speichern. Mit Safari musst du die Daten von Hand sichern.</p>
+  </section>
+
+  <section id="ipad">
+    <h2>iPad</h2>
+    <ol>
+      <li>Öffne die Notenliste in <b>Safari</b>.</li>
+      <li>Tippe auf <b>Teilen</b> (das Quadrat mit dem Pfeil nach oben).</li>
+      <li>Wähle <b>„Zum Home-Bildschirm“</b>. Eventuell musst du in der Liste etwas nach unten wischen.</li>
+      <li>Tippe oben rechts auf <b>„Hinzufügen“</b>.</li>
+      <li>Starte die Notenliste ab jetzt <b>nur noch über das neue Symbol</b>. Safari und die App haben getrennte Speicher.</li>
+    </ol>
+  </section>
+
+  <p class="leise">Probleme? Wende dich an die Lehrkraft, die dir die Notenliste empfohlen hat.</p>
+</main>
+</body>
+</html>

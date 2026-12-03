@@ -1,0 +1,23 @@
+Notenliste - Installationshilfe fuer Windows
+============================================
+
+1. Alle Dateien (Notenliste-installieren.cmd, notenliste.ico, LIESMICH.txt) in einen
+   Ordner entpacken, z. B. auf den Desktop.
+
+2. Doppelklick auf "Notenliste-installieren.cmd".
+
+3. Falls "Der Computer wurde durch Windows geschuetzt" erscheint:
+   auf "Weitere Informationen" und dann auf "Trotzdem ausfuehren" klicken.
+
+4. Im schwarzen Fenster waehlen:
+   [1] Notenliste als App installieren (empfohlen).
+       Die Notenliste oeffnet sich im Browser. Dort auf "Jetzt installieren" klicken
+       und im Fenster des Browsers mit "Installieren" bestaetigen.
+   [2] Verknuepfung auf dem Desktop und im Startmenue anlegen.
+       Falls [1] auf diesem Rechner nicht klappt.
+
+Die Hilfe braucht keine Administratorrechte und schreibt nur ins eigene Benutzerprofil.
+Die Noten bleiben immer auf dem eigenen Geraet.
+
+Ausfuehrliche Anleitung (auch fuer Mac und iPad):
+https://countscampula.github.io/Notenliste/install/
