@@ -788,6 +788,13 @@ const ICO_TEILEN='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="curre
 const ICO_PLUS='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-label="Hinzufügen"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
 const ICO_INSTALL='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Installieren"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 8v6M9 11l3 3 3-3M8 21h8"/></svg>';
 const APP_SYMBOL='<svg class="symbol" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#1d5c63"/><rect x="13" y="12" width="38" height="42" rx="4" fill="#fff"/><path d="M13 22h38M13 32h38M13 42h38M26 12v42" stroke="#cfe3e3" stroke-width="2"/><circle cx="47" cy="47" r="9" fill="#e0a43a"/><path d="M42.8 47.2l2.9 2.9 5.4-5.6" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Link zur Installationsanleitung (install/index.html) mit Installationshilfe für Windows
+const istWindows=()=>/Windows/.test(navigator.userAgent);
+function installHilfeLink(){
+  return istWindows()
+    ? `<p class="klein muted">Klappt das nicht? Die <a href="install/#windows" target="_blank" rel="noopener">Installationshilfe für Windows</a> erledigt es mit wenigen Klicks.</p>`
+    : `<p class="klein muted">Ausführliche Anleitung für Windows, Mac und iPad: <a href="install/" target="_blank" rel="noopener">Notenliste installieren</a></p>`;
+}
 // Hinweis-Karte; leer, wenn schon installiert oder als lokale HTML-Datei geöffnet
 function installKarte(){
   if(istInstalliert() || !/^https?:$/.test(location.protocol)) return '';
@@ -795,7 +802,7 @@ function installKarte(){
   if(appWurdeInstalliert) return kopf('✓ Notenliste ist installiert')+`<p>Du findest sie jetzt als eigenes Programm (Desktop, Dock bzw. Startmenü). Schließe diesen Browser-Tab und arbeite ab jetzt nur noch in der App.</p>`+fuss;
   if(installPrompt) return kopf('Notenliste als App installieren')+`<p>Dann startet die Notenliste wie ein normales Programm über ein eigenes Symbol (Desktop, Dock bzw. Startmenü), in einem eigenen Fenster und auch ohne Internet. Updates kommen weiterhin automatisch.</p>
     <div class="zeile" style="margin-top:8px"><button class="primary" data-aktion="appInstallieren">Jetzt installieren</button></div>
-    <p class="klein muted">Es öffnet sich ein Fenster des Browsers. Bestätige dort mit „Installieren“.</p>`+fuss;
+    <p class="klein muted">Es öffnet sich ein Fenster des Browsers. Bestätige dort mit „Installieren“.</p>`+installHilfeLink()+fuss;
   if(art==='ios') return kopf('Notenliste als App auf dem iPad einrichten')+`<ol>
       <li>Tippe in Safari auf ${ICO_TEILEN} <b>Teilen</b> (oben rechts neben der Adresse bzw. unten in der Leiste).</li>
       <li>Wähle ${ICO_PLUS} <b>„Zum Home-Bildschirm“</b>. Eventuell musst du dafür in der Liste etwas nach unten wischen.</li>
@@ -803,9 +810,10 @@ function installKarte(){
       <li>Starte die Notenliste ab jetzt <b>nur noch über das neue Symbol</b> auf dem Home-Bildschirm, nicht über Safari. Safari und die App haben getrennte Speicher.</li></ol>
     <p class="klein muted">Am besten richtest du die App ein, <b>bevor</b> du die Einrichtung unten erledigst, und machst die Einrichtung dann in der App.</p>`+fuss;
   if(art==='macsafari') return kopf('Notenliste als App einrichten')+`<p>Safari kann die Notenliste über <b>Ablage → „Zum Dock hinzufügen …“</b> als App einrichten. Automatisch in die Datendatei speichern können aber nur <b>Chrome und Edge</b>. Öffne diese Adresse deshalb am besten dort und installiere sie von dort aus.</p>`+fuss;
-  if(art==='firefox') return kopf('Besser in Chrome oder Edge öffnen')+`<p>Firefox kann die Notenliste weder als App installieren noch automatisch in die Datendatei speichern. Öffne diese Adresse am besten in <b>Chrome</b> oder <b>Edge</b>.</p>`+fuss;
+  if(art==='firefox') return kopf('Besser in Chrome oder Edge öffnen')+`<p>Firefox kann die Notenliste weder als App installieren noch automatisch in die Datendatei speichern. Öffne diese Adresse am besten in <b>Chrome</b> oder <b>Edge</b>.</p>`
+    +(istWindows() ? `<p>Am einfachsten geht das mit der <a href="install/#windows" target="_blank" rel="noopener"><b>Installationshilfe für Windows</b></a>: Sie öffnet die Notenliste automatisch in Edge oder Chrome.</p>` : installHilfeLink())+fuss;
   if(art==='chrome' || art==='edge') return kopf('Notenliste als App installieren')+`<p>Klicke rechts in der Adressleiste auf das Symbol ${ICO_INSTALL} <b>„App installieren“</b> oder wähle im Menü des Browsers (${art==='edge'?'…':'⋮'}) den Eintrag zum Installieren als App. Danach startet die Notenliste über ein eigenes Symbol, auch ohne Internet.</p>
-    <p class="klein muted">Ist sie bereits installiert, öffne sie lieber über ihr Symbol statt hier im Browser.</p>`+fuss;
+    <p class="klein muted">Ist sie bereits installiert, öffne sie lieber über ihr Symbol statt hier im Browser.</p>`+installHilfeLink()+fuss;
   return '';
 }
 
@@ -1392,10 +1400,14 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 33;
+const APP_VERSION = 34;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:34, datum:'03.12.2026', punkte:[
+    'Neue Installationsanleitung für Kolleginnen und Kollegen (Windows, Mac und iPad). Du findest sie unter „Daten & Einstellungen“ ganz unten oder direkt unter countscampula.github.io/Notenliste/install.',
+    'Für Windows gibt es dort eine kleine Installationshilfe zum Herunterladen. Sie sucht Edge oder Chrome, öffnet die Notenliste zum Installieren oder legt eine Verknüpfung auf dem Desktop und im Startmenü an, falls das Installieren auf dem Rechner gesperrt ist. Administratorrechte braucht sie nicht.',
+    'Klappt das Installieren nicht, verweist der Installationshinweis auf der Startseite jetzt direkt auf diese Hilfe.']},
   {v:33, datum:'02.12.2026', punkte:[
     'KI-Prüfung jetzt auch automatisch: Unter „Daten & Einstellungen“ → „KI-Prüfung“ wählst du „Automatisch über API“, einen Anbieter (Claude, Mistral, Gemini, ChatGPT, OpenRouter oder deinen eigenen Server mit Ollama, LM Studio o. Ä.) und hinterlegst deinen API-Schlüssel bzw. die Server-Adresse. Der Text wird dann direkt geprüft, und du bestätigst nur noch die markierten Änderungen.',
     'Der API-Schlüssel bleibt nur in diesem Browser auf diesem Gerät und kommt nicht in die Datendatei. Mit „Verbindung testen“ prüfst du die Einstellung. Ohne Schlüssel funktioniert weiterhin der Weg über die Zwischenablage.']},
@@ -3326,7 +3338,7 @@ function zeigeDaten(){
   ${refVorlagenKarte()}
   ${darstellungKarte()}
   <div class="karte"><h2>Verwaltung</h2><p>Für die Lehrkraft, die die Schülerlisten für die Schule vorbereitet: Schuljahrespaket aus einer Excel-Liste erstellen.</p><div class="zeile"><button data-aktion="zuVerwaltung">Zur Verwaltung …</button></div></div>
-  <p class="muted klein">Notenliste Version ${versionText(APP_VERSION)} · <button class="link klein" data-aktion="alleNeuerungen">Neuerungen anzeigen</button> · Daten bleiben auf diesem Gerät · <button class="link klein" data-aktion="allesLoeschen">Alle Daten auf diesem Gerät löschen …</button></p>`;
+  <p class="muted klein">Notenliste Version ${versionText(APP_VERSION)} · <button class="link klein" data-aktion="alleNeuerungen">Neuerungen anzeigen</button> · <a href="install/" target="_blank" rel="noopener">Installationsanleitung für Kolleginnen und Kollegen</a> · Daten bleiben auf diesem Gerät · <button class="link klein" data-aktion="allesLoeschen">Alle Daten auf diesem Gerät löschen …</button></p>`;
   $('daten').innerHTML=h;
   $('lehrkraftFeld').onchange=e=>{ D.lehrkraft=e.target.value.trim(); geaendert(); };
   $('daten').querySelectorAll('[data-schl]').forEach(b=>b.onclick=()=>schluesselBearbeiten(b.dataset.schl));

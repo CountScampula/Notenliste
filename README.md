@@ -5,6 +5,11 @@ Alle Noten bleiben auf dem Gerät der Lehrkraft – dieses Repository enthält n
 
 Zusätzlich: `bewertungsbogen.html` – eigenständiger Bewertungsbogen mit Wortgutachten (1–3 Teilaufgaben, optional Zweitkorrektur) ohne Klassenlisten; Schüler werden als Liste eingefügt.
 
+## Installation für Kolleginnen und Kollegen
+Anleitung für Windows, Mac und iPad: `install/index.html` (online unter `https://countscampula.github.io/Notenliste/install/`).
+Für Windows liegt dort `Notenliste-Installationshilfe.zip` mit `Notenliste-installieren.cmd`: Das Skript sucht einen Chromium-Browser (Edge, Chrome, Brave, Vivaldi, Chromium), öffnet die Notenliste zum Installieren oder legt Verknüpfungen im App-Modus (`--app=`) auf Desktop und im Startmenü an. Keine Administratorrechte nötig.
+Nach einer Änderung an `install/Notenliste-installieren.cmd` die ZIP-Datei neu packen (cmd, notenliste.ico, LIESMICH.txt).
+
 ## Verschlüsselung
 Unter „Daten & Einstellungen → Verschlüsselung“ lässt sich die Datendatei mit einem Passwort verschlüsseln (AES-256-GCM, Schlüssel aus dem Passwort per PBKDF2-SHA-256 mit 600.000 Durchläufen). Verschlüsselt werden Datendatei, Kopien, tägliche Sicherungen und der Speicher im Browser; beim Start fragt die App nach dem Passwort.
 
