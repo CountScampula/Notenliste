@@ -1028,12 +1028,21 @@ async function passkeyNeu(){
   }catch(e){ return dialog('Kein Passkey angelegt', passkeyFehler(e)); }
   if(!cred) return;
   const ext=cred.getClientExtensionResults()||{};
-  if(!ext.prf || ext.prf.enabled===false) return dialog('Nicht unterstützt','Dieser Schlüssel bzw. Browser unterstützt die nötige Funktion (WebAuthn-PRF) nicht. Der eben angelegte Passkey kann nicht zum Entschlüsseln verwendet werden – du kannst ihn in der Passkey-Verwaltung deines Geräts löschen.\n\nUnterstützt werden z. B. aktuelle Versionen von Chrome, Edge und Safari (ab iOS/macOS 18) sowie YubiKeys ab Serie 5.');
   const slotNeu={art:'passkey', name, credId:b64u(cred.rawId), prfSalt:b64(prfSalt)};
-  let out=ext.prf.results && ext.prf.results.first;
+  // Manche Kombinationen (z. B. iCloud-Schlüsselbund in Brave/Chrome) melden PRF beim Anlegen nicht,
+  // liefern den Wert aber beim Bestätigen. Daher erst nachprüfen, statt sofort abzubrechen.
+  let out=ext.prf && ext.prf.results && ext.prf.results.first;
   if(!out){
-    await dialog('Noch einmal bestätigen','Der Schlüssel ist angelegt. Bitte bestätige ihn jetzt noch einmal, damit er mit der Notenliste verknüpft wird.');
-    try{ out=(await passkeyPRF([slotNeu])).out; }catch(e){ return dialog('Passkey nicht verknüpft', passkeyFehler(e)); }
+    await dialog('Noch einmal bestätigen','Der Passkey ist angelegt. Bitte bestätige ihn jetzt noch einmal (z. B. mit Touch ID), damit er mit der Notenliste verknüpft wird.');
+    try{ out=(await passkeyPRF([slotNeu])).out; }
+    catch(e){
+      if(e instanceof DOMException) return dialog('Passkey nicht verknüpft', passkeyFehler(e));
+      return dialog('Nicht unterstützt', `Dieser Passkey liefert den Wert zum Entschlüsseln (WebAuthn-PRF) nicht. Er kann nicht zum Entsperren verwendet werden – du kannst ihn in der Passkey-Verwaltung deines Geräts löschen.
+
+Häufige Ursache auf dem Mac: Der Passkey wurde im Browserprofil gespeichert statt im iCloud-Schlüsselbund. Beim Anlegen „iCloud-Schlüsselbund“ bzw. „Passwörter“ wählen (in Brave/Chrome ggf. „Andere Optionen“) und dem Browser den Zugriff auf den Schlüsselbund erlauben. Passwort-Manager wie Bitwarden unterstützen die Funktion oft nicht.
+
+Funktioniert z. B. mit: Safari und Chrome/Edge/Brave mit iCloud-Schlüsselbund (ab macOS 15.4), Google Passwortmanager, Windows Hello (Windows 11 25H2), YubiKeys ab Serie 5.`);
+    }
   }
   KR.slots=[...KR.slots, await slotPacken(await kekAusPRF(out), slotNeu)];
   await kryptoMetaSpeichern(true); geaendert(); zeigeDaten(); toast(`„${name}“ hinzugefügt.`);
@@ -1409,10 +1418,12 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 36;
+const APP_VERSION = 37;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:37, datum:'04.12.2026', punkte:[
+    'Passkeys: Meldet der Browser die Entschlüsselungsfunktion beim Anlegen nicht (z. B. iCloud-Schlüsselbund in Brave), prüft die Notenliste sie jetzt mit einer zweiten Bestätigung nach, statt sofort abzubrechen. Die Fehlermeldung nennt konkrete Lösungen.']},
   {v:36, datum:'04.12.2026', punkte:[
     'Unter „Daten & Einstellungen“ gibt es die neue Karte „App-Version“ mit dem Knopf „Auf Update prüfen“. Ist eine neue Version da, kannst du direkt aktualisieren.']},
   {v:35, datum:'04.12.2026', punkte:[
