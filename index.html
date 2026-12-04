@@ -226,6 +226,9 @@ th .unter{display:block;font-weight:400;color:var(--muted);font-size:11px}
 .terminWahl button:last-child{border-radius:0 8px 8px 0}
 .terminWahl button:only-child{border-radius:8px}
 .terminWahl button.an{background:var(--accent);color:#fff;border-color:var(--accent)}
+.nwHinweis{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:13.5px;margin:10px 0 0}
+.nwHinweis.test{background:#fff4e0;border:1px solid #f0c97a}
+html[data-dunkel] .nwHinweis.test{background:#3a2f1a;border-color:#6b5420}
 .ntHinweis{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:13.5px;margin:0 0 10px}
 .ntMarke{font-size:9px;font-weight:700;color:var(--accent);margin-left:1px}
 .einzelSchalter{display:flex;align-items:center;gap:8px;font-size:14px;margin:-2px 0 10px;cursor:pointer}
@@ -716,8 +719,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var sa = nws.filter(function (n) { return n.typ === 'SA'; }).map(function (n) { return { id: n.id, p: ergebnis(n, sid).punkte }; });
     var kl = nws.filter(function (n) { return n.typ === 'KLN'; }).map(function (n) { return { id: n.id, p: ergebnis(n, sid).punkte }; });
     var ep = nws.filter(function (n) { return n.typ === 'EP'; }).map(function (n) { return { id: n.id, p: ergebnis(n, sid).punkte }; });
-    // Sonstige: n.zaehlt = 'einfach' (Standard, wie mündliche Note) | 'klein' (wie KA/Ex) | 'nein'
-    var sx = nws.filter(function (n) { return n.typ === 'X' && n.zaehlt !== 'nein'; }).map(function (n) { return { id: n.id, p: ergebnis(n, sid).punkte, g: n.zaehlt === 'klein' ? w : 1 }; });
+    // Sonstige zählen immer: n.zaehlt = 'einfach' (Standard, wie mündliche Note) | 'klein' (wie KA/Ex). Test-/Probeprüfungen (Typ 'P') zählen nie.
+    var sx = nws.filter(function (n) { return n.typ === 'X'; }).map(function (n) { return { id: n.id, p: ergebnis(n, sid).punkte, g: n.zaehlt === 'klein' ? w : 1 }; });
     var mdl = ((kurs.mdl && kurs.mdl[sid] && kurs.mdl[sid][h]) || []).filter(istZahl);
     var klP = zahlen(kl.map(function (x) { return x.p; })), epP = zahlen(ep.map(function (x) { return x.p; }));
     var sxDa = sx.filter(function (x) { return istZahl(x.p); });
@@ -758,7 +761,7 @@ const fmt2 = v => v==null ? '' : fmt(C.round(v,2),2);   // 2 Nachkommastellen, k
 const heuteISO = () => { const d=new Date(), p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
 const datumText = iso => { const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(iso||''); return m?`${m[3]}.${m[2]}.${m[1]}`:''; };
 const notenKlasse = p => p==null ? '' : (p===0 ? 'p0' : (p<=3 ? 'p13' : ''));
-const TYP = { SA:'Schulaufgabe', KLN:'', EP:'Ersatzprüfung', X:'Sonstige' };
+const TYP = { SA:'Schulaufgabe', KLN:'', EP:'Ersatzprüfung', X:'Sonstige', P:'Test-/Probeprüfung' };
 const KLEIN = { KA:'Kurzarbeit', Ex:'Stegreifaufgabe' };
 const KLEIN_K = { KA:'KA', Ex:'Ex' };
 
@@ -1349,7 +1352,7 @@ function kursName(k){ return `${k.klasse} · ${k.fach}${k.schuljahr?' · '+k.sch
 function aktiveSchueler(k){ return (k||kurs()).schueler.filter(s=>!s.entfernt).sort(sortName); }
 function sortName(a,b){ return a.nn.localeCompare(b.nn,'de',{sensitivity:'base'}) || a.vn.localeCompare(b.vn,'de',{sensitivity:'base'}); }
 function nwSortiert(k,h){
-  const ord={SA:0,KLN:1,EP:2,X:3};
+  const ord={SA:0,KLN:1,EP:2,X:3,P:4};
   return k.nachweise.filter(n=>h==null||n.hj===h).sort((a,b)=> a.hj-b.hj || ord[a.typ]-ord[b.typ] || (a.erstellt||0)-(b.erstellt||0));
 }
 function nwNr(k,n){ const o=k.nachweise.find(x=>x.id===n.id)||n; return nwSortiert(k).filter(x=>x.typ===o.typ).indexOf(o)+1; }
@@ -1360,6 +1363,7 @@ function nwTitel(k,n){
   if(n.typ==='SA') return `${n.nr}. Schulaufgabe`;
   if(n.typ==='KLN') return `${n.nr}. ${KLEIN[k.hj[n.hj].klein]}`;
   if(n.typ==='EP') return `Ersatzprüfung`;
+  if(n.typ==='P') return `${n.nr}. Test-/Probeprüfung`;
   return `Sonstige ${n.nr}`;
 }
 function nwKurz(k,n){
@@ -1367,6 +1371,7 @@ function nwKurz(k,n){
   if(n.typ==='SA') return `SA ${n.nr}`;
   if(n.typ==='KLN') return `${KLEIN_K[k.hj[n.hj].klein]} ${n.nr}`;
   if(n.typ==='EP') return 'EP';
+  if(n.typ==='P') return `PP ${n.nr}`;
   return `S ${n.nr}`;
 }
 function schluesselListe(){
@@ -1409,8 +1414,9 @@ const APP_VERSION = 35;
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
   {v:35, datum:'04.12.2026', punkte:[
-    'Leistungsnachweise „Sonstige“ zählen jetzt für die Halbjahresnote: standardmäßig einfach wie eine mündliche Note im Schnitt der kleinen Leistungsnachweise. Pro Nachweis einstellbar unter „Zählt für die Halbjahresnote“: einfach, wie Kurzarbeit/Stegreifaufgabe oder zählt nicht.',
-    'In der Notenübersicht erscheinen die zählenden „Sonstigen“ als eigene Spalte nach den Kurzarbeiten/Stegreifaufgaben.']},
+    '„Sonstige“ zählen jetzt immer für die Halbjahresnote (z. B. Portfolio, Projekt, Protokoll): standardmäßig einfach wie eine mündliche Note, wahlweise wie eine Kurzarbeit/Stegreifaufgabe. In der Notenübersicht stehen sie als eigene Spalte.',
+    'Neu: „+ Test-/Probeprüfung“ (z. B. Probe-Abitur) – nur zu Testzwecken, zählt nie für die Noten. Notenspiegel und Ausdruck gibt es trotzdem.',
+    'Bereits angelegte „Sonstige“ zählen ab jetzt mit. War eine davon ein Probe-Abitur, stell sie im Kopf unter „Art“ auf „Test-/Probeprüfung“ um.']},
   {v:34, datum:'03.12.2026', punkte:[
     'Neue Installationsanleitung für Kolleginnen und Kollegen (Windows, Mac und iPad). Du findest sie unter „Daten & Einstellungen“ ganz unten oder direkt unter countscampula.github.io/Notenliste/install.',
     'Für Windows gibt es dort eine kleine Installationshilfe zum Herunterladen. Sie sucht Edge oder Chrome, öffnet die Notenliste zum Installieren oder legt eine Verknüpfung auf dem Desktop und im Startmenü an, falls das Installieren auf dem Rechner gesperrt ist. Administratorrechte braucht sie nicht.',
@@ -1784,7 +1790,7 @@ function zeigeUebersicht(){
   const RK=rechenKurs(k), sch=aktiveSchueler(k), anzM=k.anzMdl||3;
   const spalten=h=>{
     const n=nwSortiert(k,h);
-    return { sa:n.filter(x=>x.typ==='SA'), kln:n.filter(x=>x.typ==='KLN'), sx:n.filter(x=>x.typ==='X'&&x.zaehlt!=='nein'), ep:n.filter(x=>x.typ==='EP') };
+    return { sa:n.filter(x=>x.typ==='SA'), kln:n.filter(x=>x.typ==='KLN'), sx:n.filter(x=>x.typ==='X'), ep:n.filter(x=>x.typ==='EP') };
   };
   const S1=spalten(1), S2=spalten(2);
   const breite=S=>S.sa.length+S.kln.length+S.sx.length+anzM+S.ep.length+3;
@@ -1893,10 +1899,10 @@ function zeigeNachweise(){
     h+=`<h4>${hj}. Halbjahr</h4>`;
     nwSortiert(k,hj).forEach(n=>{
       const sp=C.notenspiegel(rechenNw(n), aktiveSchueler(k).map(s=>s.id));
-      h+=`<div class="nw${n.id===A.nwId?' aktiv':''}" data-nw="${n.id}"><span><span class="t ${n.typ==='KLN'?(k.hj[hj].klein==='KA'?'ka':'ex'):''}">${esc(nwTitel(k,n))}</span><br><span class="s">${esc(datumText(n.geschrieben)||'ohne Datum')}${n.typ==='X'?(n.zaehlt==='nein'?' · zählt nicht':n.zaehlt==='klein'?' · zählt wie '+KLEIN[k.hj[hj].klein]:' · zählt einfach'):''}${n.nt?' · mit Nachtermin':''}</span></span><span class="s">${sp.schnitt==null?'':'∅ '+fmt(sp.schnitt,2)}</span></div>`;
+      h+=`<div class="nw${n.id===A.nwId?' aktiv':''}" data-nw="${n.id}"><span><span class="t ${n.typ==='KLN'?(k.hj[hj].klein==='KA'?'ka':'ex'):''}">${esc(nwTitel(k,n))}</span><br><span class="s">${esc(datumText(n.geschrieben)||'ohne Datum')}${n.typ==='X'?(n.zaehlt==='klein'?' · zählt wie '+KLEIN[k.hj[hj].klein]:' · zählt einfach'):n.typ==='P'?' · nur Test, zählt nicht':''}${n.nt?' · mit Nachtermin':''}</span></span><span class="s">${sp.schnitt==null?'':'∅ '+fmt(sp.schnitt,2)}</span></div>`;
     });
     const nSA=k.nachweise.filter(n=>n.hj===hj&&n.typ==='SA').length, nEP=k.nachweise.filter(n=>n.hj===hj&&n.typ==='EP').length;
-    h+=`<div class="neu"><button class="klein" data-neu="SA" data-hj="${hj}" ${nSA>=2?'disabled title="Höchstens 2 Schulaufgaben pro Halbjahr"':''}>+ Schulaufgabe</button><button class="klein" data-neu="KLN" data-hj="${hj}">+ ${KLEIN[k.hj[hj].klein]}</button><button class="klein" data-neu="EP" data-hj="${hj}" ${nEP>=1?'disabled':''}>+ Ersatzprüfung</button><button class="klein" data-neu="X" data-hj="${hj}" title="z. B. Probe-Abitur – fließt nicht in die Noten ein">+ Sonstige</button></div>`;
+    h+=`<div class="neu"><button class="klein" data-neu="SA" data-hj="${hj}" ${nSA>=2?'disabled title="Höchstens 2 Schulaufgaben pro Halbjahr"':''}>+ Schulaufgabe</button><button class="klein" data-neu="KLN" data-hj="${hj}">+ ${KLEIN[k.hj[hj].klein]}</button><button class="klein" data-neu="EP" data-hj="${hj}" ${nEP>=1?'disabled':''}>+ Ersatzprüfung</button><button class="klein" data-neu="X" data-hj="${hj}" title="Weitere Leistung, z. B. Portfolio, Projekt oder Protokoll – zählt für die Halbjahresnote">+ Sonstige</button><button class="klein" data-neu="P" data-hj="${hj}" title="z. B. Probe-Abitur – nur zu Testzwecken, zählt nicht für die Noten">+ Test-/Probeprüfung</button></div>`;
   });
   $('nwListe').innerHTML=h;
   if(A.nwId && !k.nachweise.some(n=>n.id===A.nwId)) A.nwId=null;
@@ -1909,9 +1915,9 @@ $('nwListe').addEventListener('click', e=>{
 });
 function nwNeu(typ, hj){
   const k=kurs();
-  const vorher = k.nachweise.filter(n=>n.typ!=='X').slice(-1)[0];
+  const vorher = k.nachweise.filter(n=>n.typ!=='P').slice(-1)[0];
   const n={ id:uid(), erstellt:Date.now(), hj, typ, titel:'', geschrieben:'', zurueck:'', schluessel: vorher?vorher.schluessel:'mathe', modus:'aufgaben', aufgaben:[null,null,null,null], werte:{}, direkt:{} };
-  if(typ==='X') n.schluessel='abiEnglisch';
+  if(typ==='P') n.schluessel='abiEnglisch';
   k.nachweise.push(n); A.nwId=n.id; A.nt=false; geaendert(); zeigeNachweise();
   const e=document.querySelector('#nwEditor input[data-be]'); if(e) e.focus();
 }
@@ -1933,8 +1939,11 @@ function zeigeNwEditor(){
      <label class="feld">Zurückgegeben am<input type="date" data-nwf="zurueck" value="${esc(n.zurueck)}"></label>
      ${nt?'':`<label class="feld">Bewertung<select data-nwf="modus"><option value="aufgaben"${n.modus==='aufgaben'?' selected':''}>Bewertungseinheiten (BE)</option><option value="direkt"${n.modus==='direkt'?' selected':''}>Nur Endnote eintragen</option><option value="bogen"${n.modus==='bogen'?' selected':''}>Bewertungsbogen</option></select></label>`}
      ${n.modus==='aufgaben' && !nt?`<label class="feld">Notenschlüssel<select data-nwf="schluessel">${schl}</select></label>`:''}
-     ${n.typ==='X' && !nt?`<label class="feld">Zählt für die Halbjahresnote<select data-nwf="zaehlt"><option value="einfach"${!n.zaehlt||n.zaehlt==='einfach'?' selected':''}>einfach (wie eine mündliche Note)</option><option value="klein"${n.zaehlt==='klein'?' selected':''}>wie ${esc(KLEIN[k.hj[n.hj].klein])} (Gewicht ${fmt(k.hj[n.hj].gewKlein)})</option><option value="nein"${n.zaehlt==='nein'?' selected':''}>zählt nicht</option></select></label>`:''}
-   </div>`;
+     ${(n.typ==='X'||n.typ==='P') && !nt?`<label class="feld">Art<select data-nwf="typ"><option value="X"${n.typ==='X'?' selected':''}>Sonstige (zählt)</option><option value="P"${n.typ==='P'?' selected':''}>Test-/Probeprüfung (zählt nicht)</option></select></label>`:''}
+     ${n.typ==='X' && !nt?`<label class="feld">Zählt für die Halbjahresnote<select data-nwf="zaehlt"><option value="einfach"${n.zaehlt!=='klein'?' selected':''}>einfach (wie eine mündliche Note)</option><option value="klein"${n.zaehlt==='klein'?' selected':''}>wie ${esc(KLEIN[k.hj[n.hj].klein])} (Gewicht ${fmt(k.hj[n.hj].gewKlein)})</option></select></label>`:''}
+   </div>
+   ${n.typ==='X'?`<p class="nwHinweis">Sonstige Leistung, z. B. Portfolio, Projektarbeit, Protokoll oder Lernzielkontrolle. <b>Zählt für die Halbjahresnote</b> im Schnitt der kleinen Leistungsnachweise – ${n.zaehlt==='klein'?`wie eine ${esc(KLEIN[k.hj[n.hj].klein])} (Gewicht ${fmt(k.hj[n.hj].gewKlein)})`:'einfach wie eine mündliche Note'}. Schüler ohne Note hier werden nicht als „Note fehlt“ markiert.</p>`:''}
+   ${n.typ==='P'?`<p class="nwHinweis test"><b>Nur zu Testzwecken</b> (z. B. Probe-Abitur): Diese Prüfung fließt <b>nicht</b> in Halbjahres- oder Jahresnoten ein und erscheint nicht in der Notenübersicht. Notenspiegel, Durchschnitt und Ausdruck stehen trotzdem zur Verfügung.</p>`:''}`;
   if(n.modus==='aufgaben'){
     h+=`<div class="aufgabenLeiste"><b>Aufgaben:</b> ${n.aufgaben.length} &nbsp;·&nbsp; <b>Gesamt: ${fmt(be)} BE</b>
       <button class="klein" data-aktion="aufgabePlus">+ Aufgabe</button><button class="klein" data-aktion="aufgabeMinus" ${n.aufgaben.length<=1?'disabled':''}>− Aufgabe</button>
@@ -2004,7 +2013,7 @@ $('nwEditor').addEventListener('change', e=>{
     if(f==='modus' && el.value==='direkt' && Object.keys(n.werte).length){ /* Werte bleiben erhalten */ }
     if(f==='modus' && el.value==='bogen') bogenInit(n);
     n[f]=el.value; geaendert();
-    if(['schluessel','modus'].includes(f)) zeigeNwEditor(); else if(f==='titel'||f==='geschrieben'||f==='zaehlt') zeigeNachweise();
+    if(['schluessel','modus'].includes(f)) zeigeNwEditor(); else if(f==='titel'||f==='geschrieben'||f==='zaehlt'||f==='typ') zeigeNachweise();
     return;
   }
   if(el.dataset.be!=null){
