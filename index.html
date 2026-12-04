@@ -1409,10 +1409,12 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 35;
+const APP_VERSION = 36;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:36, datum:'04.12.2026', punkte:[
+    'Unter „Daten & Einstellungen“ gibt es die neue Karte „App-Version“ mit dem Knopf „Auf Update prüfen“. Ist eine neue Version da, kannst du direkt aktualisieren.']},
   {v:35, datum:'04.12.2026', punkte:[
     '„Sonstige“ zählen jetzt immer für die Halbjahresnote (z. B. Portfolio, Projekt, Protokoll): standardmäßig einfach wie eine mündliche Note, wahlweise wie eine Kurzarbeit/Stegreifaufgabe. In der Notenübersicht stehen sie als eigene Spalte.',
     'Neu: „+ Test-/Probeprüfung“ (z. B. Probe-Abitur) – nur zu Testzwecken, zählt nie für die Noten. Notenspiegel und Ausdruck gibt es trotzdem.',
@@ -1504,6 +1506,27 @@ async function alleNeuerungen(){ await dialog('Neuerungen der Notenliste', `Du v
 async function pruefeNeueVersion(){
   try{ const t=await (await fetch('./index.html',{cache:'no-cache'})).text(); const m=t.match(/const APP_VERSION = (\d+);/);
     if(m && +m[1]>APP_VERSION) $('updateLeiste').classList.add('zeigen'); }catch(e){}
+}
+// Manuell: „Auf Update prüfen“ unter Daten & Einstellungen
+async function updatePruefen(){
+  const st=$('updateStatus'), b=document.querySelector('[data-aktion="updatePruefen"]');
+  const zeige=(t,farbe)=>{ if(st){ st.style.color=farbe||''; st.textContent=t; } };
+  if(!location.protocol.startsWith('http')){ zeige('Das ist die Offline-Datei (.html). Sie aktualisiert sich nicht selbst – für eine neue Version brauchst du eine neue Datei oder nutzt die Web-App.'); return; }
+  if(navigator.onLine===false){ zeige('Keine Internetverbindung. Bitte später erneut versuchen.', 'var(--err)'); return; }
+  if(b) b.disabled=true; zeige('⏳ Prüfe …');
+  try{
+    try{ const reg=await navigator.serviceWorker?.getRegistration(); if(reg) reg.update().catch(()=>{}); }catch(e){}
+    const t=await (await fetch('./index.html?pruefen='+Date.now(),{cache:'no-store'})).text(), m=t.match(/const APP_VERSION = (\d+);/);
+    lsSet('notenliste-update-geprueft', new Date().toISOString());
+    if(!m) throw new Error('Versionsnummer nicht gefunden');
+    const neu=+m[1];
+    if(neu>APP_VERSION){
+      zeige(`Neue Version ${versionText(neu)} verfügbar (du hast ${versionText(APP_VERSION)}).`, 'var(--accent)');
+      $('updateLeiste').classList.add('zeigen');
+      if(await frage('Update verfügbar', `Version ${versionText(neu)} ist verfügbar. Du verwendest ${versionText(APP_VERSION)}.\n\nJetzt aktualisieren? Deine Daten werden vorher gespeichert; danach siehst du die Neuerungen.`, 'Jetzt aktualisieren', 'Später')) jetztAktualisieren();
+    } else zeige(`✓ Du verwendest die neueste Version (${versionText(APP_VERSION)}). Geprüft um ${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr.`, 'var(--ok,#1a7f37)');
+  }catch(e){ zeige('Prüfen nicht möglich: '+(e.message||e), 'var(--err)'); }
+  if(b) b.disabled=false;
 }
 async function jetztAktualisieren(){
   const b=$('btnUpdate'); b.disabled=true; b.textContent='Speichert …';
@@ -3354,6 +3377,9 @@ function zeigeDaten(){
   ${kiKarte()}
   ${refVorlagenKarte()}
   ${darstellungKarte()}
+  <div class="karte"><h2>App-Version</h2><p>Du verwendest Version <b>${versionText(APP_VERSION)}</b>. Die App sucht auch selbst regelmäßig nach Updates (beim Öffnen und stündlich).</p>
+    <div class="zeile"><button data-aktion="updatePruefen">Auf Update prüfen</button><button data-aktion="alleNeuerungen">Neuerungen anzeigen</button></div>
+    <p id="updateStatus" class="klein" style="margin:8px 0 0">${lsGet('notenliste-update-geprueft')?`Zuletzt geprüft: ${new Date(lsGet('notenliste-update-geprueft')).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})} Uhr`:''}</p></div>
   <div class="karte"><h2>Verwaltung</h2><p>Für die Lehrkraft, die die Schülerlisten für die Schule vorbereitet: Schuljahrespaket aus einer Excel-Liste erstellen.</p><div class="zeile"><button data-aktion="zuVerwaltung">Zur Verwaltung …</button></div></div>
   <p class="muted klein">Notenliste Version ${versionText(APP_VERSION)} · <button class="link klein" data-aktion="alleNeuerungen">Neuerungen anzeigen</button> · <a href="install/" target="_blank" rel="noopener">Installationsanleitung für Kolleginnen und Kollegen</a> · Daten bleiben auf diesem Gerät · <button class="link klein" data-aktion="allesLoeschen">Alle Daten auf diesem Gerät löschen …</button></p>`;
   $('daten').innerHTML=h;
@@ -3636,7 +3662,7 @@ const AKTIONEN = {
   refLeerDrucken: ()=>{ const k=kurs(), r=k&&refs(k).find(x=>x.id===A.refId); drucken(refBogenHTML(k,null,r?refDef(r):refVorlageNeu()),{hoch:true}); },
   refVorlagenVerwalten: ()=>{ zeigeSeite('daten'); const c=$('refVorlagenKarte'); if(c) c.scrollIntoView({block:'start'}); },
   refVorlageAktualisieren: ()=>{ const k=kurs(), r=k&&refs(k).find(x=>x.id===A.refId), v=r&&refVorlageVon(refDef(r).id); if(v) refVorlageSetzen(k,r,v); },
-  bogenAlleDrucken, zkExport, zkImport, alleNeuerungen, appInstallieren,
+  bogenAlleDrucken, zkExport, zkImport, alleNeuerungen, updatePruefen, appInstallieren,
 };
 function hinweisKnopf(e){ const w=e.target.dataset.was;
   if(w==='verbinden') dateiErneutVerbinden(); else if(w==='neu') dateiNeu(); else if(w==='erneut') dateiWiederholen(false);
