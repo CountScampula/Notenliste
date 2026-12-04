@@ -1017,14 +1017,21 @@ async function kryptoPasswort(){
 }
 async function passkeyNeu(){
   const f=await dialog('Passkey / Sicherheitsschlüssel hinzufügen','Gib dem Schlüssel einen Namen, z. B. „YubiKey“ oder „iPad (Face ID)“. Danach fragt der Browser nach dem Schlüssel bzw. nach Face ID, Touch ID oder Windows Hello.',
-    [{t:'Abbrechen',w:false},{t:'Weiter',w:true,p:true}], `<div class="formular"><input data-f="name" placeholder="Name des Schlüssels" autocomplete="off"></div>`);
+    [{t:'Abbrechen',w:false},{t:'Weiter',w:true,p:true}], `<div class="formular"><input data-f="name" placeholder="Name des Schlüssels" autocomplete="off">
+      <label class="feld">Wo soll der Passkey gespeichert werden?<select data-f="ort">
+        <option value="geraet">Auf diesem Gerät (Touch ID, Face ID, Windows Hello, iCloud-Schlüsselbund …)</option>
+        <option value="stick">Sicherheitsschlüssel (z. B. YubiKey)</option>
+        <option value="handy">Handy oder Tablet (QR-Code)</option>
+        <option value="frei">Browser fragen lassen</option></select></label></div>`);
   if(!f) return;
   const name=String(f.name||'').trim()||'Passkey', prfSalt=zufall(32), wer='Notenliste'+(D.lehrkraft?' – '+D.lehrkraft:'');
   let cred;
   try{
     cred=await navigator.credentials.create({publicKey:{rp:{name:'Notenliste'}, user:{id:zufall(16), name:wer, displayName:wer},
       challenge:zufall(32), timeout:120000, pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
-      authenticatorSelection:{userVerification:'required', residentKey:'preferred', requireResidentKey:false}, extensions:{prf:{eval:{first:prfSalt}}}}});
+      authenticatorSelection:Object.assign({userVerification:'required', residentKey:'preferred', requireResidentKey:false}, f.ort==='geraet'?{authenticatorAttachment:'platform'}:f.ort==='stick'||f.ort==='handy'?{authenticatorAttachment:'cross-platform'}:{}),
+      hints: f.ort==='geraet'?['client-device']:f.ort==='stick'?['security-key']:f.ort==='handy'?['hybrid']:[],
+      extensions:{prf:{eval:{first:prfSalt}}}}});
   }catch(e){ return dialog('Kein Passkey angelegt', passkeyFehler(e)); }
   if(!cred) return;
   const ext=cred.getClientExtensionResults()||{};
@@ -1423,7 +1430,8 @@ const APP_VERSION = 37;
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
   {v:37, datum:'04.12.2026', punkte:[
-    'Passkeys: Meldet der Browser die Entschlüsselungsfunktion beim Anlegen nicht (z. B. iCloud-Schlüsselbund in Brave), prüft die Notenliste sie jetzt mit einer zweiten Bestätigung nach, statt sofort abzubrechen. Die Fehlermeldung nennt konkrete Lösungen.']},
+    'Passkeys: Beim Hinzufügen wählst du jetzt, wo der Passkey gespeichert wird – „Auf diesem Gerät“ führt direkt zu Touch ID, Face ID oder Windows Hello (z. B. iCloud-Schlüsselbund), statt nur QR-Code und Sicherheitsschlüssel anzubieten.',
+    'Meldet der Browser die Entschlüsselungsfunktion beim Anlegen nicht, prüft die Notenliste sie jetzt mit einer zweiten Bestätigung nach, statt sofort abzubrechen. Die Fehlermeldung nennt konkrete Lösungen.']},
   {v:36, datum:'04.12.2026', punkte:[
     'Unter „Daten & Einstellungen“ gibt es die neue Karte „App-Version“ mit dem Knopf „Auf Update prüfen“. Ist eine neue Version da, kannst du direkt aktualisieren.']},
   {v:35, datum:'04.12.2026', punkte:[
