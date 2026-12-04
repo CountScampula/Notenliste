@@ -289,6 +289,7 @@ dialog h3{margin:0 0 10px;font-size:18px}
 dialog .text{white-space:pre-line;color:#3a3f45}
 dialog .knoepfe{display:flex;justify-content:flex-end;gap:10px;padding:14px 24px 18px;flex-wrap:wrap}
 dialog .formular{display:grid;gap:12px;margin-top:6px}
+.pmNutzer{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 /* Referatsbogen-Vorlagen */
 dialog.vorlage{max-width:980px}
 dialog.vorlage .inhalt{max-height:76vh}
@@ -943,7 +944,7 @@ async function entsperrDialog(meta, opt){
     if(hatPw) kn.push({t:'Entsperren', w:'pw', p:true});
     const text=(opt.text||'Die Daten sind verschlüsselt.')+(hatPk?' Du kannst dein Passwort oder einen Passkey bzw. Sicherheitsschlüssel verwenden.':'')+(fehler?`\n\n⚠ ${fehler}`:'');
     const f=await dialog(opt.titel||'Notenliste entsperren', text, kn,
-      hatPw ? `<div class="formular"><input type="password" data-f="pw" autocomplete="current-password" placeholder="Passwort"></div>` : '<span></span>');
+      hatPw ? `<form class="formular" autocomplete="on" onsubmit="return false">${PW_NUTZER}<input type="password" name="password" id="nlPasswort" data-f="pw" autocomplete="current-password" placeholder="Passwort"></form>` : '<span></span>');
     if(!f){ if(opt.abbrechbar) return null; continue; }
     if(f._knopf==='reset') return 'reset';
     if(f._knopf==='passkey'){ try{ return await passkeyEntsperren(meta); }catch(e){ fehler=passkeyFehler(e); } continue; }
@@ -988,7 +989,9 @@ async function dateiEntschluesseln(j, name){
 }
 
 /* ---- Einstellungen ---- */
-function pwFormular(){ return `<div class="formular"><label class="feld">Neues Passwort<input type="password" data-f="pw1" autocomplete="new-password"></label><label class="feld">Wiederholen<input type="password" data-f="pw2" autocomplete="new-password"></label></div>`; }
+// Unsichtbares Benutzerfeld, damit Passwort-Manager (Bitwarden, Apple Passwörter …) das Passwort erkennen, anbieten und speichern
+const PW_NUTZER = `<input type="text" name="username" autocomplete="username" value="Notenliste" readonly tabindex="-1" aria-hidden="true" class="pmNutzer">`;
+function pwFormular(){ return `<form class="formular" autocomplete="on" onsubmit="return false">${PW_NUTZER}<label class="feld">Neues Passwort<input type="password" name="new-password" id="nlPasswortNeu" data-f="pw1" autocomplete="new-password"></label><label class="feld">Wiederholen<input type="password" name="new-password-2" data-f="pw2" autocomplete="new-password"></label><p class="klein muted" style="margin:0">Tipp: Speichere das Passwort in deinem Passwort-Manager (z. B. Bitwarden oder Apple Passwörter) unter „Notenliste“ / countscampula.github.io – dann füllt er es auf allen Geräten aus.</p></form>`; }
 function pwPruefen(f){
   if(!f.pw1 || f.pw1.length<10){ toast('Das Passwort sollte mindestens 10 Zeichen haben.'); return false; }
   if(f.pw1!==f.pw2){ toast('Die Passwörter stimmen nicht überein.'); return false; }
@@ -1353,6 +1356,9 @@ function dialog(titel, text, knoepfe, formHTML){
       x.onclick=()=>{ if(b.pruef && !b.pruef()) return; const form={}; d.querySelectorAll('[data-f]').forEach(e=>form[e.dataset.f]= e.type==='checkbox'?e.checked:e.value); d.close(); res(b.w===undefined?null:(formHTML? (b.w?Object.assign(form,{_knopf:b.w}):null) : b.w)); };
       k.appendChild(x); });
     d.oncancel=e=>{ e.preventDefault(); d.close(); res(null); };
+    // Enter in einem Formular (z. B. Passwortfeld) löst den Hauptknopf aus
+    $('dlgForm').querySelectorAll('form').forEach(fm=>{ fm.onsubmit=e=>e.preventDefault();
+      fm.onkeydown=e=>{ if(e.key==='Enter' && e.target.matches('input:not([type=checkbox])') && !e.isComposing){ e.preventDefault(); const p=k.querySelector('.primary'); if(p) p.click(); } }; });
     d.showModal();
     const f=d.querySelector('[data-f]'); if(f) f.focus(); else { const p=k.querySelector('.primary'); if(p) p.focus(); }
   });
@@ -1425,10 +1431,13 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 37;
+const APP_VERSION = 38;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:38, datum:'04.12.2026', punkte:[
+    'Passwort-Manager: Die Passwortfelder zum Entsperren und Festlegen sind jetzt so gebaut, dass Bitwarden, Apple Passwörter & Co. sie erkennen, das Passwort anbieten und speichern können (Eintrag „Notenliste“ für countscampula.github.io).',
+    'Entsperren geht jetzt auch einfach mit der Eingabetaste.']},
   {v:37, datum:'04.12.2026', punkte:[
     'Passkeys: Beim Hinzufügen wählst du jetzt, wo der Passkey gespeichert wird – „Auf diesem Gerät“ führt direkt zu Touch ID, Face ID oder Windows Hello (z. B. iCloud-Schlüsselbund), statt nur QR-Code und Sicherheitsschlüssel anzubieten.',
     'Meldet der Browser die Entschlüsselungsfunktion beim Anlegen nicht, prüft die Notenliste sie jetzt mit einer zweiten Bestätigung nach, statt sofort abzubrechen. Die Fehlermeldung nennt konkrete Lösungen.']},
