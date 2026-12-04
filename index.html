@@ -716,15 +716,19 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var sa = nws.filter(function (n) { return n.typ === 'SA'; }).map(function (n) { return { id: n.id, p: ergebnis(n, sid).punkte }; });
     var kl = nws.filter(function (n) { return n.typ === 'KLN'; }).map(function (n) { return { id: n.id, p: ergebnis(n, sid).punkte }; });
     var ep = nws.filter(function (n) { return n.typ === 'EP'; }).map(function (n) { return { id: n.id, p: ergebnis(n, sid).punkte }; });
+    // Sonstige: n.zaehlt = 'einfach' (Standard, wie mündliche Note) | 'klein' (wie KA/Ex) | 'nein'
+    var sx = nws.filter(function (n) { return n.typ === 'X' && n.zaehlt !== 'nein'; }).map(function (n) { return { id: n.id, p: ergebnis(n, sid).punkte, g: n.zaehlt === 'klein' ? w : 1 }; });
     var mdl = ((kurs.mdl && kurs.mdl[sid] && kurs.mdl[sid][h]) || []).filter(istZahl);
     var klP = zahlen(kl.map(function (x) { return x.p; })), epP = zahlen(ep.map(function (x) { return x.p; }));
-    var nenner = w * klP.length + wEP * epP.length + mdl.length;
-    var schnittKlein = nenner > 0 ? roundUp((w * summe(klP) + summe(mdl) + wEP * summe(epP)) / nenner, 2) : null;
+    var sxDa = sx.filter(function (x) { return istZahl(x.p); });
+    var sxG = sxDa.reduce(function (a, x) { return a + x.g; }, 0), sxS = sxDa.reduce(function (a, x) { return a + x.g * x.p; }, 0);
+    var nenner = w * klP.length + wEP * epP.length + mdl.length + sxG;
+    var schnittKlein = nenner > 0 ? roundUp((w * summe(klP) + summe(mdl) + wEP * summe(epP) + sxS) / nenner, 2) : null;
     var teile = zahlen(sa.map(function (x) { return x.p; }));
     if (istZahl(schnittKlein)) teile.push(schnittKlein);
     var schnitt = teile.length ? roundUp(mittel(teile), 2) : null;
     var note = istZahl(schnitt) ? (schnitt < 1 ? 0 : round(schnitt, 0)) : null;
-    return { sa: sa, kln: kl, ep: ep, mdl: mdl, schnittKlein: schnittKlein, schnitt: schnitt, note: note, gewKlein: w, gewEP: wEP };
+    return { sa: sa, kln: kl, ep: ep, sx: sx, mdl: mdl, schnittKlein: schnittKlein, schnitt: schnitt, note: note, gewKlein: w, gewEP: wEP };
   }
   function jahr(kurs, sid) {
     var a = halbjahr(kurs, sid, 1), b = halbjahr(kurs, sid, 2);
@@ -1373,7 +1377,7 @@ function schluesselListe(){
 function schluesselVon(id){ return schluesselListe().find(s=>s.id===id) || {id:'mathe',...C.SCHLUESSEL.mathe}; }
 // Rechenobjekt für den Kern (Schlüssel aufgelöst)
 function rechenKurs(k){
-  return { hj:k.hj, mdl:k.mdl, nachweise:k.nachweise.filter(n=>n.typ!=='X').map(n=>({...n, schluessel:schluesselVon(n.schluessel)})) };
+  return { hj:k.hj, mdl:k.mdl, nachweise:k.nachweise.map(n=>({...n, schluessel:schluesselVon(n.schluessel)})) };
 }
 function rechenNw(n){ return {...n, schluessel:schluesselVon(n.schluessel)}; }
 // ---- Nachtermin ----
@@ -1400,10 +1404,13 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 34;
+const APP_VERSION = 35;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:35, datum:'04.12.2026', punkte:[
+    'Leistungsnachweise „Sonstige“ zählen jetzt für die Halbjahresnote: standardmäßig einfach wie eine mündliche Note im Schnitt der kleinen Leistungsnachweise. Pro Nachweis einstellbar unter „Zählt für die Halbjahresnote“: einfach, wie Kurzarbeit/Stegreifaufgabe oder zählt nicht.',
+    'In der Notenübersicht erscheinen die zählenden „Sonstigen“ als eigene Spalte nach den Kurzarbeiten/Stegreifaufgaben.']},
   {v:34, datum:'03.12.2026', punkte:[
     'Neue Installationsanleitung für Kolleginnen und Kollegen (Windows, Mac und iPad). Du findest sie unter „Daten & Einstellungen“ ganz unten oder direkt unter countscampula.github.io/Notenliste/install.',
     'Für Windows gibt es dort eine kleine Installationshilfe zum Herunterladen. Sie sucht Edge oder Chrome, öffnet die Notenliste zum Installieren oder legt eine Verknüpfung auf dem Desktop und im Startmenü an, falls das Installieren auf dem Rechner gesperrt ist. Administratorrechte braucht sie nicht.',
@@ -1776,20 +1783,20 @@ function zeigeUebersicht(){
   $('hjEinstellungen').innerHTML = box(1)+box(2);
   const RK=rechenKurs(k), sch=aktiveSchueler(k), anzM=k.anzMdl||3;
   const spalten=h=>{
-    const n=nwSortiert(k,h).filter(x=>x.typ!=='X');
-    return { sa:n.filter(x=>x.typ==='SA'), kln:n.filter(x=>x.typ==='KLN'), ep:n.filter(x=>x.typ==='EP') };
+    const n=nwSortiert(k,h);
+    return { sa:n.filter(x=>x.typ==='SA'), kln:n.filter(x=>x.typ==='KLN'), sx:n.filter(x=>x.typ==='X'&&x.zaehlt!=='nein'), ep:n.filter(x=>x.typ==='EP') };
   };
   const S1=spalten(1), S2=spalten(2);
-  const breite=S=>S.sa.length+S.kln.length+anzM+S.ep.length+3;
-  const kopfNw=(n)=>`<th class="klickbar ${n.typ==='KLN'?(k.hj[n.hj].klein==='KA'?'ka':'ex'):''}" data-nw="${n.id}" title="${esc(nwTitel(k,n))}">${esc(nwKurz(k,n))}<span class="unter">${esc(datumText(n.geschrieben)||'')}</span></th>`;
-  const kopfHJ=(S,h)=> S.sa.map(kopfNw).join('') + S.kln.map(kopfNw).join('') + Array.from({length:anzM},(_,i)=>`<th>mdl ${i+1}</th>`).join('') + S.ep.map(kopfNw).join('') + `<th title="Schnitt kleine Leistungsnachweise">∅ kl.</th><th title="Halbjahresschnitt">∅</th><th title="Halbjahresnote">NP</th>`;
+  const breite=S=>S.sa.length+S.kln.length+S.sx.length+anzM+S.ep.length+3;
+  const kopfNw=(n)=>`<th class="klickbar ${n.typ==='KLN'?(k.hj[n.hj].klein==='KA'?'ka':'ex'):''}" data-nw="${n.id}" title="${esc(nwTitel(k,n))}${n.typ==='X'?(n.zaehlt==='klein'?' – zählt wie '+KLEIN[k.hj[n.hj].klein]:' – zählt einfach (wie mündliche Note)'):''}">${esc(nwKurz(k,n))}<span class="unter">${esc(datumText(n.geschrieben)||'')}</span></th>`;
+  const kopfHJ=(S,h)=> S.sa.map(kopfNw).join('') + S.kln.map(kopfNw).join('') + S.sx.map(kopfNw).join('') + Array.from({length:anzM},(_,i)=>`<th>mdl ${i+1}</th>`).join('') + S.ep.map(kopfNw).join('') + `<th title="Schnitt kleine Leistungsnachweise">∅ kl.</th><th title="Halbjahresschnitt">∅</th><th title="Halbjahresnote">NP</th>`;
   // Mündliche Noten aus Referaten (zählen nicht als „bei allen erwartet“)
   const refSlot=refSlots(k);
   // Farbmarkierung: welche Noten werden erwartet?
   const erwartetMdl={1:0,2:0};
   [1,2].forEach(hNr=>sch.forEach(s=>{ const m=(k.mdl[s.id]&&k.mdl[s.id][hNr])||[]; for(let x=0;x<anzM;x++) if(m[x]!=null && !refSlot.has(`${s.id}|${hNr}|${x}`)) erwartetMdl[hNr]=Math.max(erwartetMdl[hNr],x+1); }));
   const aktiv={1:false,2:false};
-  [1,2].forEach(hNr=>{ const S=hNr===1?S1:S2; aktiv[hNr]= S.sa.length+S.kln.length>0 || erwartetMdl[hNr]>0; });
+  [1,2].forEach(hNr=>{ const S=hNr===1?S1:S2; aktiv[hNr]= S.sa.length+S.kln.length+S.sx.length>0 || erwartetMdl[hNr]>0; });
   const status=(s,j)=>{
     const fehlt=[];
     [1,2].forEach(hNr=>{
@@ -1815,7 +1822,7 @@ function zeigeUebersicht(){
     const zeileHJ=(S,r,hNr)=>{
       let z='';
       const nwZelle=(n)=>{ const r=C.ergebnis(rechenNw(n), s.id), p=r.punkte; add(n.id, r.nachtermin?null:p); return `<td class="wert ${notenKlasse(p)}"${r.nachtermin?' title="Nachtermin – zählt nicht zum Schnitt der Prüfung"':''}>${p==null?'':p}${r.nachtermin?'<sup class="ntMarke">NT</sup>':''}</td>`; };
-      z+=S.sa.map(nwZelle).join('')+S.kln.map(nwZelle).join('');
+      z+=S.sa.map(nwZelle).join('')+S.kln.map(nwZelle).join('')+S.sx.map(nwZelle).join('');
       const m=(k.mdl[s.id]&&k.mdl[s.id][hNr])||[];
       for(let x=0;x<anzM;x++){ const v=m[x]; add(`m${hNr}_${x}`, v); const rf=refSlot.get(`${s.id}|${hNr}|${x}`); z+=`<td><input class="zelle${rf?' ref':''}" data-mdl="${s.id}" data-h="${hNr}" data-i="${x}" inputmode="numeric" value="${v==null?'':v}"${rf?` title="${esc((rf.r.sids.length>1?'Gruppenreferat: ':'Referat: ')+(rf.r.thema||'ohne Thema')+(rf.r.datum?' ('+datumText(rf.r.datum)+')':''))}"`:''}></td>`; }
       z+=S.ep.map(nwZelle).join('');
@@ -1830,7 +1837,7 @@ function zeigeUebersicht(){
   if(!sch.length) h+=`<tr><td class="name muted" colspan="99">Noch keine Schüler im Kurs. Trage sie unter „Schüler“ ein.</td></tr>`;
   const fussHJ=(S,hNr)=>{
     const z=key=>`<td>${fmt(C.klassenschnitt(sammeln[key]||[]),1)}</td>`;
-    return S.sa.map(n=>z(n.id)).join('')+S.kln.map(n=>z(n.id)).join('')+Array.from({length:anzM},(_,x)=>z(`m${hNr}_${x}`)).join('')+S.ep.map(n=>z(n.id)).join('')+z(`kl${hNr}`)+z(`s${hNr}`)+z(`n${hNr}`);
+    return S.sa.map(n=>z(n.id)).join('')+S.kln.map(n=>z(n.id)).join('')+S.sx.map(n=>z(n.id)).join('')+Array.from({length:anzM},(_,x)=>z(`m${hNr}_${x}`)).join('')+S.ep.map(n=>z(n.id)).join('')+z(`kl${hNr}`)+z(`s${hNr}`)+z(`n${hNr}`);
   };
   h+=`</tbody><tfoot><tr><td class="name">Durchschnitt</td>${fussHJ(S1,1)}${fussHJ(S2,2)}<td>${fmt(C.klassenschnitt(sammeln.jn||[]),1)}</td></tr></tfoot>`;
   $('tabUebersicht').innerHTML=h;
@@ -1886,7 +1893,7 @@ function zeigeNachweise(){
     h+=`<h4>${hj}. Halbjahr</h4>`;
     nwSortiert(k,hj).forEach(n=>{
       const sp=C.notenspiegel(rechenNw(n), aktiveSchueler(k).map(s=>s.id));
-      h+=`<div class="nw${n.id===A.nwId?' aktiv':''}" data-nw="${n.id}"><span><span class="t ${n.typ==='KLN'?(k.hj[hj].klein==='KA'?'ka':'ex'):''}">${esc(nwTitel(k,n))}</span><br><span class="s">${esc(datumText(n.geschrieben)||'ohne Datum')}${n.typ==='X'?' · zählt nicht':''}${n.nt?' · mit Nachtermin':''}</span></span><span class="s">${sp.schnitt==null?'':'∅ '+fmt(sp.schnitt,2)}</span></div>`;
+      h+=`<div class="nw${n.id===A.nwId?' aktiv':''}" data-nw="${n.id}"><span><span class="t ${n.typ==='KLN'?(k.hj[hj].klein==='KA'?'ka':'ex'):''}">${esc(nwTitel(k,n))}</span><br><span class="s">${esc(datumText(n.geschrieben)||'ohne Datum')}${n.typ==='X'?(n.zaehlt==='nein'?' · zählt nicht':n.zaehlt==='klein'?' · zählt wie '+KLEIN[k.hj[hj].klein]:' · zählt einfach'):''}${n.nt?' · mit Nachtermin':''}</span></span><span class="s">${sp.schnitt==null?'':'∅ '+fmt(sp.schnitt,2)}</span></div>`;
     });
     const nSA=k.nachweise.filter(n=>n.hj===hj&&n.typ==='SA').length, nEP=k.nachweise.filter(n=>n.hj===hj&&n.typ==='EP').length;
     h+=`<div class="neu"><button class="klein" data-neu="SA" data-hj="${hj}" ${nSA>=2?'disabled title="Höchstens 2 Schulaufgaben pro Halbjahr"':''}>+ Schulaufgabe</button><button class="klein" data-neu="KLN" data-hj="${hj}">+ ${KLEIN[k.hj[hj].klein]}</button><button class="klein" data-neu="EP" data-hj="${hj}" ${nEP>=1?'disabled':''}>+ Ersatzprüfung</button><button class="klein" data-neu="X" data-hj="${hj}" title="z. B. Probe-Abitur – fließt nicht in die Noten ein">+ Sonstige</button></div>`;
@@ -1926,6 +1933,7 @@ function zeigeNwEditor(){
      <label class="feld">Zurückgegeben am<input type="date" data-nwf="zurueck" value="${esc(n.zurueck)}"></label>
      ${nt?'':`<label class="feld">Bewertung<select data-nwf="modus"><option value="aufgaben"${n.modus==='aufgaben'?' selected':''}>Bewertungseinheiten (BE)</option><option value="direkt"${n.modus==='direkt'?' selected':''}>Nur Endnote eintragen</option><option value="bogen"${n.modus==='bogen'?' selected':''}>Bewertungsbogen</option></select></label>`}
      ${n.modus==='aufgaben' && !nt?`<label class="feld">Notenschlüssel<select data-nwf="schluessel">${schl}</select></label>`:''}
+     ${n.typ==='X' && !nt?`<label class="feld">Zählt für die Halbjahresnote<select data-nwf="zaehlt"><option value="einfach"${!n.zaehlt||n.zaehlt==='einfach'?' selected':''}>einfach (wie eine mündliche Note)</option><option value="klein"${n.zaehlt==='klein'?' selected':''}>wie ${esc(KLEIN[k.hj[n.hj].klein])} (Gewicht ${fmt(k.hj[n.hj].gewKlein)})</option><option value="nein"${n.zaehlt==='nein'?' selected':''}>zählt nicht</option></select></label>`:''}
    </div>`;
   if(n.modus==='aufgaben'){
     h+=`<div class="aufgabenLeiste"><b>Aufgaben:</b> ${n.aufgaben.length} &nbsp;·&nbsp; <b>Gesamt: ${fmt(be)} BE</b>
@@ -1996,7 +2004,7 @@ $('nwEditor').addEventListener('change', e=>{
     if(f==='modus' && el.value==='direkt' && Object.keys(n.werte).length){ /* Werte bleiben erhalten */ }
     if(f==='modus' && el.value==='bogen') bogenInit(n);
     n[f]=el.value; geaendert();
-    if(['schluessel','modus'].includes(f)) zeigeNwEditor(); else if(f==='titel'||f==='geschrieben') zeigeNachweise();
+    if(['schluessel','modus'].includes(f)) zeigeNwEditor(); else if(f==='titel'||f==='geschrieben'||f==='zaehlt') zeigeNachweise();
     return;
   }
   if(el.dataset.be!=null){
