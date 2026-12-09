@@ -100,6 +100,7 @@ main{padding:18px;max-width:1500px;margin:0 auto}
 .schuleLogoWahl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0}
 .schuleForm .feld>span:first-child{font-size:13px;font-weight:600;color:var(--muted)}
 #start .wahl{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:12px 0 6px}
+.verwVorschau{margin-top:14px;padding:14px 16px;background:#f7f6f2;border-radius:10px}
 #start .wahl>div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;display:flex;flex-direction:column;gap:8px}
 #start .wahl h4{margin:0;font-size:15px}
 #start .wahl p{margin:0}
@@ -131,6 +132,7 @@ table.raster td.note{font-weight:700;min-width:46px}
 table.raster tfoot td{background:#f7f6f2;font-weight:600;position:sticky;bottom:0;padding:0 6px}
 table.raster input.zelle{border:none;border-radius:0;width:54px;height:33px;text-align:center;padding:0 4px;background:transparent;font-size:14.5px}
 table.raster input.zelle:focus{box-shadow:inset 0 0 0 2px var(--accent);background:#fff}
+table.raster input.zelle.be{font-weight:700;background:#efede7}
 table.raster input.zelle.zuviel{color:var(--err);font-weight:700;background:var(--err-soft)}
 .p0{background:#f3c9c9 !important;color:#7d1418}
 .p13{background:#fbe6d6 !important;color:#8a3b0c}
@@ -145,6 +147,7 @@ table.raster tbody tr td.p13{background:#fbe6d6 !important;color:#8a3b0c}
 .legende{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted);margin:0 0 10px}
 .legende span{display:inline-flex;align-items:center;gap:6px}
 .legende i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.legende i.refFarbe{background:#efe9f7;border:1px solid #c9b8e6}
 .ka{color:var(--ka)} .ex{color:var(--ex)}
 th.klickbar{cursor:pointer} th.klickbar:hover{text-decoration:underline}
 th .unter{display:block;font-weight:400;color:var(--muted);font-size:11px}
@@ -436,6 +439,10 @@ html[data-dunkel] table.raster tbody tr:nth-child(even) td,html[data-dunkel] tab
 html[data-dunkel] table.raster td.calc{background:#1d2629 !important}
 html[data-dunkel] table.raster input.zelle:focus{background:#14171b}
 html[data-dunkel] table.raster input.zelle.ref{background:#2c2440;color:#cdb8ff}
+html[data-dunkel] table.raster input.zelle.be{background:#262b33;color:var(--ink)}
+html[data-dunkel] table.raster input.zelle.be:focus{background:#14171b}
+html[data-dunkel] .verwVorschau{background:#20242a}
+html[data-dunkel] .legende i.refFarbe{background:#2c2440;border-color:#5a4a80}
 html[data-dunkel] .p0,html[data-dunkel] table.raster tbody tr td.p0{background:#5a2226 !important;color:#ffd4d4}
 html[data-dunkel] .p13,html[data-dunkel] table.raster tbody tr td.p13{background:#4a3020 !important;color:#ffd9bd}
 html[data-dunkel] table.raster tbody tr.st-rot td{background:#3a1f22 !important}
@@ -1431,10 +1438,13 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 38;
+const APP_VERSION = 39;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:39, datum:'09.12.2026', punkte:[
+    'Dunkle Ansicht: Die Eingabefelder für die Bewertungseinheiten (Zeile „BE“) in der Leistungsnachweis-Tabelle sind jetzt dunkel mit heller Schrift statt weiß auf weiß.',
+    'Auch die Vorschau beim Einlesen von Schülerlisten und das Farbfeld „mündliche Note aus Referat“ in der Legende passen jetzt zur dunklen Ansicht.']},
   {v:38, datum:'04.12.2026', punkte:[
     'Passwort-Manager: Die Passwortfelder zum Entsperren und Festlegen sind jetzt so gebaut, dass Bitwarden, Apple Passwörter & Co. sie erkennen, das Passwort anbieten und speichern können (Eintrag „Notenliste“ für countscampula.github.io).',
     'Entsperren geht jetzt auch einfach mit der Eingabetaste.']},
@@ -1870,7 +1880,7 @@ function zeigeUebersicht(){
     if(j.note==null) return {cls:'', txt:''};
     return j.note<4 ? {cls:'st-orange', txt:`Alle Noten vorhanden, Note ${j.note} Punkte (unter 4)`} : {cls:'st-gruen', txt:`Alle Noten vorhanden, Note ${j.note} Punkte`};
   };
-  $('legende').innerHTML = (aktiv[1]||aktiv[2]) ? `<span><i style="background:#c62828"></i>Note fehlt</span><span><i style="background:#e08a00"></i>vollständig, unter 4 Punkte</span><span><i style="background:#2e7d32"></i>vollständig, ab 4 Punkte</span>${refSlot.size?'<span><i style="background:#efe9f7;border:1px solid #c9b8e6"></i>mündliche Note aus Referat</span>':''}<span>· Maßgeblich ist die Jahresnote. Mündliche Noten gelten als fehlend, wenn Mitschüler schon mehr haben (Referate ausgenommen). Name antippen zeigt, was fehlt.</span>` : '';
+  $('legende').innerHTML = (aktiv[1]||aktiv[2]) ? `<span><i style="background:#c62828"></i>Note fehlt</span><span><i style="background:#e08a00"></i>vollständig, unter 4 Punkte</span><span><i style="background:#2e7d32"></i>vollständig, ab 4 Punkte</span>${refSlot.size?'<span><i class="refFarbe"></i>mündliche Note aus Referat</span>':''}<span>· Maßgeblich ist die Jahresnote. Mündliche Noten gelten als fehlend, wenn Mitschüler schon mehr haben (Referate ausgenommen). Name antippen zeigt, was fehlt.</span>` : '';
   let h=`<thead><tr><th class="name" rowspan="2" style="vertical-align:bottom">Name</th><th class="gruppe" colspan="${breite(S1)}">1. Halbjahr</th><th class="gruppe" colspan="${breite(S2)}">2. Halbjahr</th><th class="gruppe" rowspan="2" title="Jahresnote">JN</th></tr>
     <tr>${kopfHJ(S1,1)}${kopfHJ(S2,2)}</tr></thead><tbody>`;
   const sammeln={}; const add=(key,v)=>{ (sammeln[key]=sammeln[key]||[]).push(v); };
@@ -2009,7 +2019,7 @@ function zeigeNwEditor(){
   }
   h+=`<th>Punkte</th></tr>`;
   if(n.modus==='aufgaben'){
-    h+=`<tr><th class="name" style="top:31px">BE</th>${n.aufgaben.map((b,i)=>`<th style="top:31px;padding:0"><input class="zelle" data-be="${i}" inputmode="decimal" value="${b==null?'':fmt(b)}" style="font-weight:700;background:#efede7"></th>`).join('')}<th style="top:31px">${fmt(be)}</th><th style="top:31px"></th><th style="top:31px"></th></tr>`;
+    h+=`<tr><th class="name" style="top:31px">BE</th>${n.aufgaben.map((b,i)=>`<th style="top:31px;padding:0"><input class="zelle be" data-be="${i}" inputmode="decimal" value="${b==null?'':fmt(b)}"></th>`).join('')}<th style="top:31px">${fmt(be)}</th><th style="top:31px"></th><th style="top:31px"></th></tr>`;
   }
   h+=`</thead><tbody>`;
   sch.forEach((s,i)=>{
@@ -3573,7 +3583,7 @@ function zeigeVerwaltungVorschau(){
   const kl=Object.keys(listen).sort(sortKl);
   const anzahl=kl.reduce((a,k)=>a+listen[k].length,0);
   const doppelt=[]; kl.forEach(k=>listen[k].forEach(s=>{ if(/#\d+$/.test(s.id)) doppelt.push(`${s.nn}, ${s.vn} (${k})`); }));
-  el.innerHTML=`<div style="margin-top:14px;padding:14px 16px;background:#f7f6f2;border-radius:10px">
+  el.innerHTML=`<div class="verwVorschau">
     <p style="margin-top:0"><b>${esc(v.datei)}</b> · ${esc(v.quelle)}: <b>${kl.length} ${wort}</b>, <b>${anzahl} Schüler</b></p>
     <p class="klein">${kl.map(k=>`${esc(k)}${zus&&v.bez&&v.bez[k]?' – '+esc(v.bez[k]):''} (${listen[k].length})`).join(' · ')}</p>
     ${zus&&!v.gruppen&&!v.bez?'<p class="klein" style="color:var(--warn)">Keine Spalte „Wahlpflichtfach“ bzw. „Gruppe“ gefunden – die Gruppen werden aus der Spalte „Klasse“ gebildet.</p>':''}
