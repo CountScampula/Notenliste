@@ -182,19 +182,19 @@ th .unter{display:block;font-weight:400;color:var(--muted);font-size:11px}
 .leer{color:var(--muted);padding:30px;text-align:center}
 
 /* Referate */
-#refLayout{display:grid;grid-template-columns:270px 1fr;gap:16px;align-items:start}
-#refListe{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;position:sticky;top:70px}
-#refListe h4{margin:10px 6px 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;display:flex;justify-content:space-between}
-#refListe h4 span{text-transform:none;letter-spacing:0;font-weight:400}
-#refListe .nw{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center}
-#refListe .nw:hover{background:#f3f1ec}
-#refListe .nw.aktiv{background:var(--accent-soft)}
-#refListe .nw .t{font-weight:600}
-#refListe .nw .s{font-size:12px;color:var(--muted)}
-#refListe .nw .np{font-weight:700;font-size:15px;min-width:24px;text-align:right}
-#refListe .neu{display:flex;flex-wrap:wrap;gap:6px;padding:4px 6px 8px}
-#refEditor .kopf{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
-#refEditor .kopf .breit{grid-column:span 2}
+#refLayout,#ausLayout{display:grid;grid-template-columns:270px 1fr;gap:16px;align-items:start}
+#refListe,#ausListe{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;position:sticky;top:70px}
+#refListe h4,#ausListe h4{margin:10px 6px 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;display:flex;justify-content:space-between}
+#refListe h4 span,#ausListe h4 span{text-transform:none;letter-spacing:0;font-weight:400}
+#refListe .nw,#ausListe .nw{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center}
+#refListe .nw:hover,#ausListe .nw:hover{background:#f3f1ec}
+#refListe .nw.aktiv,#ausListe .nw.aktiv{background:var(--accent-soft)}
+#refListe .nw .t,#ausListe .nw .t{font-weight:600}
+#refListe .nw .s,#ausListe .nw .s{font-size:12px;color:var(--muted)}
+#refListe .nw .np,#ausListe .nw .np{font-weight:700;font-size:15px;min-width:24px;text-align:right}
+#refListe .neu,#ausListe .neu{display:flex;flex-wrap:wrap;gap:6px;padding:4px 6px 8px}
+#refEditor .kopf,#ausEditor .kopf{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+#refEditor .kopf .breit,#ausEditor .kopf .breit{grid-column:span 2}
 #refEditor .kopf .gruppe{grid-column:1/-1}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:2px;background:var(--accent-soft);color:var(--ink);border-radius:999px;padding:3px 3px 3px 11px;font-size:14px;font-weight:500}
@@ -293,6 +293,30 @@ dialog .text{white-space:pre-line;color:#3a3f45}
 dialog .knoepfe{display:flex;justify-content:flex-end;gap:10px;padding:14px 24px 18px;flex-wrap:wrap}
 dialog .formular{display:grid;gap:12px;margin-top:6px}
 .pmNutzer{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+/* Mündlich: Auswahl Referat / Ausfrage / Unterrichtsbeitrag */
+.mdlArtLeiste{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.mdlArtLeiste .terminWahl button{padding:8px 16px}
+/* Ausfrage */
+#refLayout[hidden],#ausLayout[hidden],#ubPlatz[hidden]{display:none}
+#ausInhalt{display:grid;grid-template-columns:1fr 330px;gap:16px;align-items:start}
+#ausSeite{position:sticky;top:70px}
+.ausTab{width:100%;border-collapse:collapse;font-size:14px}
+.ausTab th{font-size:12px;color:var(--muted);font-weight:600;text-align:center;border-bottom:1px solid var(--line);padding:4px 6px;vertical-align:bottom}
+.ausTab th:first-child{text-align:left}
+.ausTab td{padding:4px 6px;border-bottom:1px solid var(--line2);text-align:center}
+.ausTab td:first-child{text-align:left}
+.ausTab input{text-align:center;width:72px;padding:6px 6px}
+.ausTab input.begriff{text-align:left;width:100%;min-width:140px}
+.ausTab input.max{background:var(--bg);color:var(--muted)}
+.ausTab input.zuviel{color:var(--err);font-weight:700;background:var(--err-soft)}
+.ausTab td.weg button{padding:4px 8px}
+.ausTab tr.summe td{font-weight:700;color:var(--accent);border-bottom:none}
+.ausTab .tr{border-left:2px solid var(--line)}
+.ausNoten{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;font-size:14px}
+.ausNoten b{font-size:17px;text-align:right}
+.ausNoten input{width:72px;text-align:center}
+.ausFormel{font-size:12.5px;color:var(--muted);margin:4px 0 0}
+@media (max-width:1100px){ #ausInhalt{grid-template-columns:1fr} #ausSeite{position:static} }
 /* Referatsbogen-Vorlagen */
 dialog.vorlage{max-width:980px}
 dialog.vorlage .inhalt{max-height:76vh}
@@ -300,6 +324,9 @@ dialog.vorlage .inhalt{max-height:76vh}
 .rvBereich{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--panel)}
 .rvBereichKopf{display:grid;grid-template-columns:34px 1fr 120px auto;gap:10px;align-items:end;margin-bottom:8px}
 .rvBereichKopf .bu{font-weight:700;font-size:18px;color:var(--accent);padding-bottom:9px}
+.avZeile{display:grid;grid-template-columns:22px minmax(160px,1fr) 110px 110px 124px;gap:8px;align-items:center;padding:4px 0}
+.avZeile.kopfz{font-size:12px;color:var(--muted);font-weight:600}
+.avZeile input.z{text-align:center}
 .rvKrit{display:grid;grid-template-columns:22px minmax(150px,1fr) minmax(180px,1.6fr) auto;gap:8px;align-items:center;padding:4px 0}
 .rvKrit .nr{color:var(--muted);font-size:12px;text-align:right}
 .rvKnoepfe{display:flex;gap:4px}
@@ -342,9 +369,9 @@ body.druckmodus #druck td.l,body.druckmodus #druck th.l{text-align:left}
 }
 @media (max-width:900px){
   header{gap:8px;padding:8px 12px} #status{display:none} #kursWahl{min-width:0;flex:1}
-  #nwLayout,#nwInhalt,#refLayout,#refInhalt{grid-template-columns:1fr}
-  #nwListe,#refListe,#refSeite{position:static}
-  #refEditor .kopf .breit{grid-column:auto}
+  #nwLayout,#nwInhalt,#refLayout,#refInhalt,#ausLayout,#ausInhalt{grid-template-columns:1fr}
+  #nwListe,#refListe,#refSeite,#ausListe,#ausSeite{position:static}
+  #refEditor .kopf .breit,#ausEditor .kopf .breit{grid-column:auto}
   .schuelerListe{columns:1}
   main{padding:12px}
 }
@@ -448,7 +475,7 @@ html[data-dunkel] .p13,html[data-dunkel] table.raster tbody tr td.p13{background
 html[data-dunkel] table.raster tbody tr.st-rot td{background:#3a1f22 !important}
 html[data-dunkel] table.raster tbody tr.st-orange td{background:#3a2e1b !important}
 html[data-dunkel] table.raster tbody tr.st-gruen td{background:#1d3324 !important}
-html[data-dunkel] #nwListe .nw:hover,html[data-dunkel] #refListe .nw:hover{background:#23272d}
+html[data-dunkel] #nwListe .nw:hover,html[data-dunkel] #refListe .nw:hover,html[data-dunkel] #ausListe .nw:hover{background:#23272d}
 html[data-dunkel] .kennz div,html[data-dunkel] .bogenErg div{background:#20242a}
 html[data-dunkel] .installBox,html[data-dunkel] #start .wahl>div,html[data-dunkel] #start .schritt.aktuell,html[data-dunkel] .gutachten{background:var(--panel)}
 html[data-dunkel] #start .schritt,html[data-dunkel] .bogenAufg,html[data-dunkel] .rvBereich{background:#181b20}
@@ -479,7 +506,7 @@ html[data-dunkel] #toast{background:#e6e8eb;color:#121417}
     <button data-seite="start" id="tabStart">Einrichtung</button>
     <button data-seite="uebersicht" class="aktiv">Übersicht</button>
     <button data-seite="nachweise">Leistungsnachweise</button>
-    <button data-seite="referate">Referate</button>
+    <button data-seite="referate">Mündlich</button>
     <button data-seite="schueler">Schüler</button>
     <button data-seite="schluesselrechner">Notenschlüssel</button>
     <button data-seite="daten">Daten &amp; Einstellungen</button>
@@ -531,12 +558,18 @@ html[data-dunkel] #toast{background:#e6e8eb;color:#121417}
     </div>
   </section>
 
-  <!-- Referate -->
+  <!-- Mündlich: Referate, Ausfragen, Unterrichtsbeiträge -->
   <section id="referate" class="seite">
+    <div class="mdlArtLeiste"><span class="terminWahl" id="mdlArtWahl" role="tablist" aria-label="Art der mündlichen Leistung"><button data-mdlart="referat">Referat</button><button data-mdlart="ausfrage">Ausfrage</button><button data-mdlart="unterricht">Unterrichtsbeitrag</button></span></div>
     <div id="refLayout">
       <div id="refListe"></div>
       <div id="refEditor"></div>
     </div>
+    <div id="ausLayout" hidden>
+      <div id="ausListe"></div>
+      <div id="ausEditor"></div>
+    </div>
+    <div id="ubPlatz" hidden></div>
   </section>
 
   <!-- Schüler -->
@@ -562,6 +595,7 @@ html[data-dunkel] #toast{background:#e6e8eb;color:#121417}
 <div id="druck"></div>
 <dialog id="dlg"><div class="inhalt"><h3 id="dlgTitel"></h3><div class="text" id="dlgText"></div><div id="dlgForm"></div></div><div class="knoepfe" id="dlgKnoepfe"></div></dialog>
 <dialog id="dlgVorlage" class="vorlage"><div class="inhalt" id="dlgVorlageInhalt"></div><div class="knoepfe"><button data-rvaktion="abbrechen">Abbrechen</button><button class="primary" data-rvaktion="speichern">Speichern</button></div></dialog>
+<dialog id="dlgAusVorlage" class="vorlage"><div class="inhalt" id="dlgAusVorlageInhalt"></div><div class="knoepfe"><button data-avaktion="abbrechen">Abbrechen</button><button class="primary" data-avaktion="speichern">Speichern</button></div></dialog>
 <dialog id="dlgBogen" class="bogen"><div class="inhalt" id="dlgBogenInhalt"></div><div class="knoepfe"><button data-bgaktion="drucken">Bogen drucken</button><button class="primary" data-bgaktion="schliessen">Fertig</button></div></dialog>
 <div id="toast"></div>
 <input type="file" id="dateiWahl" hidden>
@@ -776,7 +810,7 @@ const KLEIN_K = { KA:'KA', Ex:'Ex' };
 /* ================= Speicher ================= */
 const LEER = () => ({ version:1, lehrkraft:'', stamm:null, zusatz:[], kurse:[], schluessel:[], letzteSicherung:null, aktKurs:null, geaendert:null, dateiStand:null });
 let D = LEER();
-let A = { seite:'start', nwId:null, refId:null };
+let A = { seite:'start', nwId:null, refId:null, ausId:null, mdlArt:null };
 
 /* ---- Als App installieren (Chrome/Edge: eigener Knopf; iPad/Safari: Anleitung) ---- */
 let installPrompt=null, appWurdeInstalliert=false;
@@ -1438,10 +1472,16 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 39;
+const APP_VERSION = 40;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:40, datum:'09.12.2026', punkte:[
+    'Der Reiter „Referate“ heißt jetzt „Mündlich“. Oben wählst du zwischen Referat, Ausfrage und Unterrichtsbeitrag. Deine bisherigen Referate sind unverändert unter „Referat“ zu finden.',
+    'Neu: Ausfrage-Bogen. Je Begriff bzw. Definition trägst du die erreichten und möglichen Punkte für Theorie und Transfer ein. Die Noten für Theorie und Transfer berechnet die App über den Notenschlüssel, die Note für die Darstellung trägst du selbst ein.',
+    'Die Gesamtnote ergibt sich aus (Darstellung + 2 × Theorie + 3 × Transfer) / 6 und lässt sich wie beim Referat als mündliche Note in die Übersicht übernehmen.',
+    'Eigene Ausfrage-Vorlagen mit festen Begriffen und Punkten legst du unter „Daten & Einstellungen“ → „Ausfrage-Vorlagen“ an oder direkt aus einer Ausfrage mit „Als Vorlage speichern“.',
+    'Unterrichtsbeitrag ist vorerst nur ein Platzhalter und folgt in einer der nächsten Versionen.']},
   {v:39, datum:'09.12.2026', punkte:[
     'Dunkle Ansicht: Die Eingabefelder für die Bewertungseinheiten (Zeile „BE“) in der Leistungsnachweis-Tabelle sind jetzt dunkel mit heller Schrift statt weiß auf weiß.',
     'Auch die Vorschau beim Einlesen von Schülerlisten und das Farbfeld „mündliche Note aus Referat“ in der Legende passen jetzt zur dunklen Ansicht.']},
@@ -1628,7 +1668,7 @@ function zeigeSeite(id){
   if(id==='schluesselrechner') zeigeSchluesselrechner();
   if(id==='uebersicht') zeigeUebersicht();
   if(id==='nachweise') zeigeNachweise();
-  if(id==='referate') zeigeReferate();
+  if(id==='referate') zeigeMuendlich();
   if(id==='schueler') zeigeSchueler();
   if(id==='daten') zeigeDaten();
   if(id==='start') zeigeStart();
@@ -1831,7 +1871,7 @@ async function kursNeu(){
   const schueler = (alle[kl] || []).map(s=>({id:s.id, nn:s.nn, vn:s.vn}));
   const k = { id:uid(), klasse:kl, fach:f.fach.trim(), lehrkraft:f.lehrkraft.trim(), schuljahr:f.schuljahr.trim(), anzMdl:3,
     hj:{1:{klein:f.k1, gewKlein:f.k1==='Ex'?1:2, gewEP:1}, 2:{klein:f.k2, gewKlein:f.k2==='Ex'?1:2, gewEP:1}},
-    schueler, nachweise:[], mdl:{}, referate:[] };
+    schueler, nachweise:[], mdl:{}, referate:[], ausfragen:[] };
   if(f.lehrkraft.trim()) D.lehrkraft=f.lehrkraft.trim();
   D.kurse.push(k); D.aktKurs=k.id; geaendert(); persistieren(); fuelleKursWahl();
   zeigeSeite('uebersicht');
@@ -1880,7 +1920,7 @@ function zeigeUebersicht(){
     if(j.note==null) return {cls:'', txt:''};
     return j.note<4 ? {cls:'st-orange', txt:`Alle Noten vorhanden, Note ${j.note} Punkte (unter 4)`} : {cls:'st-gruen', txt:`Alle Noten vorhanden, Note ${j.note} Punkte`};
   };
-  $('legende').innerHTML = (aktiv[1]||aktiv[2]) ? `<span><i style="background:#c62828"></i>Note fehlt</span><span><i style="background:#e08a00"></i>vollständig, unter 4 Punkte</span><span><i style="background:#2e7d32"></i>vollständig, ab 4 Punkte</span>${refSlot.size?'<span><i class="refFarbe"></i>mündliche Note aus Referat</span>':''}<span>· Maßgeblich ist die Jahresnote. Mündliche Noten gelten als fehlend, wenn Mitschüler schon mehr haben (Referate ausgenommen). Name antippen zeigt, was fehlt.</span>` : '';
+  $('legende').innerHTML = (aktiv[1]||aktiv[2]) ? `<span><i style="background:#c62828"></i>Note fehlt</span><span><i style="background:#e08a00"></i>vollständig, unter 4 Punkte</span><span><i style="background:#2e7d32"></i>vollständig, ab 4 Punkte</span>${refSlot.size?'<span><i class="refFarbe"></i>mündliche Note aus Referat/Ausfrage</span>':''}<span>· Maßgeblich ist die Jahresnote. Mündliche Noten gelten als fehlend, wenn Mitschüler schon mehr haben (Referate und Ausfragen ausgenommen). Name antippen zeigt, was fehlt.</span>` : '';
   let h=`<thead><tr><th class="name" rowspan="2" style="vertical-align:bottom">Name</th><th class="gruppe" colspan="${breite(S1)}">1. Halbjahr</th><th class="gruppe" colspan="${breite(S2)}">2. Halbjahr</th><th class="gruppe" rowspan="2" title="Jahresnote">JN</th></tr>
     <tr>${kopfHJ(S1,1)}${kopfHJ(S2,2)}</tr></thead><tbody>`;
   const sammeln={}; const add=(key,v)=>{ (sammeln[key]=sammeln[key]||[]).push(v); };
@@ -1891,7 +1931,7 @@ function zeigeUebersicht(){
       const nwZelle=(n)=>{ const r=C.ergebnis(rechenNw(n), s.id), p=r.punkte; add(n.id, r.nachtermin?null:p); return `<td class="wert ${notenKlasse(p)}"${r.nachtermin?' title="Nachtermin – zählt nicht zum Schnitt der Prüfung"':''}>${p==null?'':p}${r.nachtermin?'<sup class="ntMarke">NT</sup>':''}</td>`; };
       z+=S.sa.map(nwZelle).join('')+S.kln.map(nwZelle).join('')+S.sx.map(nwZelle).join('');
       const m=(k.mdl[s.id]&&k.mdl[s.id][hNr])||[];
-      for(let x=0;x<anzM;x++){ const v=m[x]; add(`m${hNr}_${x}`, v); const rf=refSlot.get(`${s.id}|${hNr}|${x}`); z+=`<td><input class="zelle${rf?' ref':''}" data-mdl="${s.id}" data-h="${hNr}" data-i="${x}" inputmode="numeric" value="${v==null?'':v}"${rf?` title="${esc((rf.r.sids.length>1?'Gruppenreferat: ':'Referat: ')+(rf.r.thema||'ohne Thema')+(rf.r.datum?' ('+datumText(rf.r.datum)+')':''))}"`:''}></td>`; }
+      for(let x=0;x<anzM;x++){ const v=m[x]; add(`m${hNr}_${x}`, v); const rf=refSlot.get(`${s.id}|${hNr}|${x}`); z+=`<td><input class="zelle${rf?' ref':''}" data-mdl="${s.id}" data-h="${hNr}" data-i="${x}" inputmode="numeric" value="${v==null?'':v}"${rf?` title="${esc((rf.aus?'Ausfrage: ':rf.r.sids.length>1?'Gruppenreferat: ':'Referat: ')+(rf.r.thema||'ohne Thema')+(rf.r.datum?' ('+datumText(rf.r.datum)+')':''))}"`:''}></td>`; }
       z+=S.ep.map(nwZelle).join('');
       add(`kl${hNr}`, r.schnittKlein); add(`s${hNr}`, r.schnitt); add(`n${hNr}`, r.note);
       z+=`<td class="calc">${fmt(r.schnittKlein,2)}</td><td class="calc">${fmt(r.schnitt,2)}</td><td class="calc note ${notenKlasse(r.note)}">${r.note==null?'':r.note}</td>`;
@@ -1925,7 +1965,7 @@ $('tabUebersicht').addEventListener('change', e=>{
   k.mdl[sid]=k.mdl[sid]||{1:[],2:[]}; k.mdl[sid][h]=k.mdl[sid][h]||[];
   k.mdl[sid][h][i]= v==null?null:v;
   const rf=refSlots(k).get(`${sid}|${h}|${i}`);
-  if(rf && rf.m.wert!==(v==null?null:v)){ rf.r.mdl=rf.r.mdl.filter(x=>x!==rf.m); toast('Diese Note stammte aus einem Referat. Die Verknüpfung mit dem Bewertungsbogen ist jetzt gelöst.'); }
+  if(rf && rf.m.wert!==(v==null?null:v)){ rf.r.mdl=rf.r.mdl.filter(x=>x!==rf.m); toast(`Diese Note stammte aus ${rf.aus?'einer Ausfrage':'einem Referat'}. Die Verknüpfung mit dem Bewertungsbogen ist jetzt gelöst.`); }
   geaendert();
   setTimeout(()=>neuMitFokus(zeigeUebersicht),0);
 });
@@ -2891,6 +2931,7 @@ function refErgebnis(r,sid){
 function refSlots(k){
   const m=new Map();
   refs(k).forEach(r=>r.mdl.forEach(x=>m.set(`${x.sid}|${x.h}|${x.i}`, {r, m:x})));
+  ausf(k).forEach(r=>r.mdl.forEach(x=>m.set(`${x.sid}|${x.h}|${x.i}`, {r, m:x, aus:true})));
   return m;
 }
 function mdlWert(k,sid,h,i){ return k.mdl[sid] && k.mdl[sid][h] ? k.mdl[sid][h][i] : undefined; }
@@ -3324,6 +3365,397 @@ function refBogenHTML(k, r, vorlage){
   return h;
 }
 
+/* ================= Mündlich: Auswahl Referat / Ausfrage / Unterrichtsbeitrag ================= */
+function zeigeMuendlich(){
+  const k=kurs(); if(!k){ zeigeSeite('start'); return; }
+  if(!['referat','ausfrage','unterricht'].includes(A.mdlArt)) A.mdlArt=['referat','ausfrage','unterricht'].includes(lsGet('notenliste-mdlart')) ? lsGet('notenliste-mdlart') : 'referat';
+  const art=A.mdlArt;
+  document.querySelectorAll('#mdlArtWahl button').forEach(b=>{ const an=b.dataset.mdlart===art; b.classList.toggle('an', an); b.setAttribute('aria-selected', an?'true':'false'); });
+  $('refLayout').hidden = art!=='referat';
+  $('ausLayout').hidden = art!=='ausfrage';
+  $('ubPlatz').hidden = art!=='unterricht';
+  if(art==='referat') zeigeReferate();
+  else if(art==='ausfrage') zeigeAusfragen();
+  else $('ubPlatz').innerHTML=`<div class="karte" style="max-width:760px"><h2>Unterrichtsbeitrag</h2>
+    <p>Hier kannst du künftig Unterrichtsbeiträge bewerten und als mündliche Note übernehmen. Dieser Bereich ist noch in Arbeit und folgt mit einer der nächsten Versionen.</p>
+    <p class="muted klein">Bis dahin trägst du Noten für Unterrichtsbeiträge wie gewohnt direkt in der Übersicht in die Spalten „mdl“ ein.</p></div>`;
+}
+$('mdlArtWahl').addEventListener('click', e=>{
+  const b=e.target.closest('button[data-mdlart]'); if(!b) return;
+  A.mdlArt=b.dataset.mdlart; lsSet('notenliste-mdlart', A.mdlArt); zeigeMuendlich();
+});
+
+/* ================= Ausfragen ================= */
+// Ausfrage-Bogen: je Zeile ein Begriff/eine Definition mit möglichen und erreichten Punkten für Theorie und Transfer.
+// Note Theorie und Note Transfer aus den Punktsummen über den Notenschlüssel, Note Darstellung von Hand (0–15).
+// Gesamtnote = (Darstellung + 2 × Theorie + 3 × Transfer) / 6, gerundet wie beim Bewertungsbogen (unter 1,0 → 0, sonst kaufmännisch).
+// Eigene Vorlagen in D.ausVorlagen: {id, name, schluessel, zeilen:[{t, mt, mx}]}; jede Ausfrage hat ihre eigene Kopie der Zeilen.
+const AUS_GEW = { d:1, t:2, x:3 };
+const AUS_STD = { id:'std', name:'Freie Ausfrage', schluessel:'mathe', zeilen:[1,2,3,4].map(()=>({t:'', mt:null, mx:null})) };
+function ausVorlagen(){ return [AUS_STD, ...(D.ausVorlagen||[])]; }
+function ausVorlageVon(id){ return ausVorlagen().find(v=>v.id===id) || null; }
+function ausVorlageNeu(){ return ausVorlageVon(D.ausVorlageStd) || AUS_STD; }
+function ausSchluessel(a){ return schluesselVon(a.schluessel||'mathe'); }
+function ausNorm(a){
+  if(!Array.isArray(a.zeilen)) a.zeilen=[];
+  if(!Array.isArray(a.mdl)) a.mdl=[];
+  if(!Array.isArray(a.sids)) a.sids = a.sid ? [a.sid] : [];
+  return a;
+}
+function ausf(k){ k.ausfragen = k.ausfragen || []; k.ausfragen.forEach(ausNorm); return k.ausfragen; }
+const ausZahl = v => C.istZahl(v) ? v : null;
+function ausErgebnis(a){
+  const teil=(mk,ek)=>{
+    let max=0, sum=0, offen=0;
+    a.zeilen.forEach(z=>{ const m=ausZahl(z[mk]); if(!(m>0)) return; max+=m; const e=ausZahl(z[ek]); if(e==null) offen++; else sum+=e; });
+    max=Math.round(max*100)/100; sum=Math.round(sum*100)/100;
+    return { max, sum, offen, np: max>0 && offen===0 ? C.punkte(sum, max, ausSchluessel(a)) : null };
+  };
+  const t=teil('mt','et'), x=teil('mx','ex'), d=C.istZahl(a.darst) ? a.darst : null;
+  // Teile ohne mögliche Punkte fallen aus der Gewichtung heraus
+  const teile=[['d',d,true],['t',t.np,t.max>0],['x',x.np,x.max>0]].filter(([, ,da])=>da);
+  const fehlt=teile.some(([,v])=>v==null);
+  const gw=teile.reduce((s,[id])=>s+AUS_GEW[id],0);
+  const roh = !fehlt && gw>0 ? Math.round(teile.reduce((s,[id,v])=>s+AUS_GEW[id]*v,0)/gw*100)/100 : null;
+  return { t, x, d, roh, np: roh==null ? null : C.bogenNote(roh), gw };
+}
+function ausSchueler(k,a){ return a.sids.length ? refSchueler(k,a.sids[0]) : null; }
+function ausName(k,a){ const s=ausSchueler(k,a); return s ? `${s.nn}, ${s.vn}` : 'Schüler wählen …'; }
+function ausSortiert(k,h){
+  return ausf(k).filter(a=>h==null||a.hj===h).sort((a,b)=> a.hj-b.hj || (a.datum||'').localeCompare(b.datum||'') || (a.erstellt||0)-(b.erstellt||0));
+}
+// Verknüpfung mit den mündlichen Noten (gleich wie bei Referaten)
+function ausEintragen(k,a){
+  const sid=a.sids[0]; if(!sid || a.mdl.some(x=>x.sid===sid)) return 0;
+  const np=ausErgebnis(a).np; if(np==null) return 0;
+  const m=(k.mdl[sid] && k.mdl[sid][a.hj]) || [];
+  let i=0; while(m[i]!=null) i++;
+  mdlSetzen(k, sid, a.hj, i, np);
+  a.mdl.push({ sid, h:a.hj, i, wert:np });
+  return 1;
+}
+function ausAbgleich(k,a){
+  if(!a.mdl.length) return;
+  let geloest=0, verschoben=0, entfernt=0;
+  a.mdl.slice().forEach(m=>{
+    const ist=mdlWert(k,m.sid,m.h,m.i), weg=()=>{ a.mdl=a.mdl.filter(x=>x!==m); };
+    if(ist!=null && ist!==m.wert){ weg(); geloest++; return; }
+    if(!a.sids.includes(m.sid)){ mdlSetzen(k,m.sid,m.h,m.i,null); weg(); entfernt++; return; }
+    if(m.h!==a.hj){ mdlSetzen(k,m.sid,m.h,m.i,null); weg(); if(ausEintragen(k,a)) verschoben++; return; }
+    const np=ausErgebnis(a).np;
+    if(np!=null){ mdlSetzen(k,m.sid,m.h,m.i,np); m.wert=np; }
+  });
+  if(geloest) toast('Die Note wurde in der Übersicht von Hand geändert – die Verknüpfung ist gelöst.');
+  else if(verschoben) toast(`Mündliche Note ins ${a.hj}. Halbjahr verschoben.`);
+  else if(entfernt) toast('Die mündliche Note des bisherigen Schülers wurde wieder gelöscht.');
+}
+
+function zeigeAusfragen(){
+  const k=kurs(); if(!k) return;
+  if(A.ausId && !ausf(k).some(a=>a.id===A.ausId)) A.ausId=null;
+  if(!A.ausId && ausf(k).length) A.ausId=ausSortiert(k)[0].id;
+  zeigeAusListe(); zeigeAusEditor();
+}
+function zeigeAusListe(){
+  const k=kurs(), anz=aktiveSchueler(k).length;
+  let h='';
+  [1,2].forEach(hj=>{
+    const l=ausSortiert(k,hj), mit=new Set(l.flatMap(a=>a.sids)).size;
+    h+=`<h4>${hj}. Halbjahr <span>${mit} von ${anz}</span></h4>`;
+    l.forEach(a=>{
+      const e=ausErgebnis(a);
+      h+=`<div class="nw${a.id===A.ausId?' aktiv':''}" data-aus="${a.id}"><span><span class="t">${esc(ausName(k,a))}</span><br><span class="s">${esc(a.thema||'ohne Thema')}${a.datum?' · '+datumText(a.datum):''}</span></span><span class="np ${notenKlasse(e.np)}" title="${e.np==null?'noch nicht vollständig':'Notenpunkte'}">${e.np==null?'<span class="s">offen</span>':e.np}</span></div>`;
+    });
+    h+=`<div class="neu"><button class="klein" data-ausneu="${hj}">+ Ausfrage</button></div>`;
+  });
+  h+=`<div class="neu" style="border-top:1px solid var(--line2);padding-top:10px;margin-top:4px;display:flex;gap:6px;flex-wrap:wrap"><button class="klein" data-aktion="ausLeerDrucken">Leeren Bogen drucken</button><button class="klein" data-aktion="ausVorlagenVerwalten">Vorlagen verwalten …</button></div>`;
+  $('ausListe').innerHTML=h;
+}
+$('ausListe').addEventListener('click', e=>{
+  const n=e.target.closest('.nw'); if(n){ A.ausId=n.dataset.aus; zeigeAusfragen(); return; }
+  const b=e.target.closest('button[data-ausneu]'); if(b) ausNeu(+b.dataset.ausneu);
+});
+function ausZeilenAus(v){ return (v.zeilen||[]).map(z=>({ t:z.t||'', mt:ausZahl(z.mt), mx:ausZahl(z.mx), et:null, ex:null })); }
+function ausNeu(hj){
+  const k=kurs(), v=ausVorlageNeu();
+  const a={ id:uid(), erstellt:Date.now(), hj, sids:[], datum:heuteISO(), thema:'', vorlage:{id:v.id, name:v.name}, schluessel:v.schluessel||'mathe',
+    zeilen:ausZeilenAus(v), darst:null, notiz:'', mdl:[] };
+  ausf(k).push(a); A.ausId=a.id; geaendert(); zeigeAusfragen();
+  const s=document.querySelector('#ausEditor select[data-af="sid"]'); if(s) s.focus();
+}
+function ausAktuell(){ const k=kurs(); return k ? ausf(k).find(x=>x.id===A.ausId) : null; }
+function ausVorlagenOptionen(a){
+  const v=a.vorlage||{}, bekannt=ausVorlageVon(v.id);
+  return ausVorlagen().map(x=>`<option value="${esc(x.id)}"${x.id===v.id?' selected':''}>${esc(x.name)}</option>`).join('')
+    + (!bekannt && v.id ? `<option value="${esc(v.id)}" selected>${esc(v.name||'Vorlage')} (gelöscht)</option>` : '');
+}
+function zeigeAusEditor(){
+  const k=kurs(), ed=$('ausEditor'), a=ausAktuell();
+  if(!a){ ed.innerHTML=`<div class="karte leer">Noch keine Ausfragen. Lege links eine an.</div>`; return; }
+  const sid=a.sids[0]||'', s=ausSchueler(k,a);
+  const anzahl=id=>ausf(k).filter(x=>x!==a && x.sids.includes(id)).length;
+  const sch=aktiveSchueler(k);
+  if(s && s.entfernt) sch.push(s);
+  const opt=`<option value="">– Schüler wählen –</option>`+sch.map(x=>{ const n=anzahl(x.id); return `<option value="${esc(x.id)}"${x.id===sid?' selected':''}>${esc(x.nn)}, ${esc(x.vn)}${x.entfernt?' (nicht mehr im Kurs)':''}${n?`  ✓ ${n} Ausfrage${n>1?'n':''}`:''}</option>`; }).join('');
+  const schl=schluesselListe().filter(x=>x.art!=='be');
+  const zahlFeld=(z,i,key,cls)=>`<input class="${cls}" data-az="${key}" data-i="${i}" inputmode="decimal" value="${z[key]==null?'':fmt(z[key])}" aria-label="${({mt:'mögliche Punkte Theorie',et:'erreichte Punkte Theorie',mx:'mögliche Punkte Transfer',ex:'erreichte Punkte Transfer'})[key]}">`;
+  let h=`<div class="karte"><div class="zeile" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Ausfrage – <span id="ausTitel">${esc(ausName(k,a))}</span></h2>
+      <div class="zeile"><button class="klein" data-aktion="ausDrucken">Bogen drucken</button><button class="klein" data-aktion="ausAlsVorlage">Als Vorlage speichern …</button><button class="klein danger" data-aktion="ausLoeschen">Löschen</button></div></div>
+    <div class="kopf">
+      <label class="feld">Schüler<select data-af="sid">${opt}</select></label>
+      <label class="feld">Halbjahr<select data-af="hj"><option value="1"${a.hj===1?' selected':''}>1. Halbjahr</option><option value="2"${a.hj===2?' selected':''}>2. Halbjahr</option></select></label>
+      <label class="feld">Datum<input type="date" data-af="datum" value="${esc(a.datum)}"></label>
+      <label class="feld breit">Thema / Stoffgebiet<input data-af="thema" value="${esc(a.thema)}" placeholder="z. B. Herz-Kreislauf-System"></label>
+      <label class="feld">Vorlage<select data-af="vorlage">${ausVorlagenOptionen(a)}</select></label>
+      <label class="feld">Notenschlüssel<select data-af="schluessel">${schl.map(x=>`<option value="${esc(x.id)}"${x.id===(a.schluessel||'mathe')?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+    </div></div>
+  <div id="ausInhalt"><div><div class="karte"><h3>Begriffe und Punkte</h3>
+    <div style="overflow-x:auto"><table class="ausTab"><thead><tr><th>Begriff / Definition</th><th>erreichte Punkte Theorie</th><th>mögliche Punkte Theorie</th><th class="tr">erreichte Punkte Transfer</th><th>mögliche Punkte Transfer</th><th></th></tr></thead><tbody>`;
+  a.zeilen.forEach((z,i)=>{
+    h+=`<tr><td><input class="begriff" data-az="t" data-i="${i}" value="${esc(z.t)}" placeholder="Definition ${i+1}"></td>
+      <td>${zahlFeld(z,i,'et','')}</td><td>${zahlFeld(z,i,'mt','max')}</td>
+      <td class="tr">${zahlFeld(z,i,'ex','')}</td><td>${zahlFeld(z,i,'mx','max')}</td>
+      <td class="weg"><button type="button" class="klein" data-azweg="${i}" title="Zeile löschen" aria-label="Zeile ${i+1} löschen">✕</button></td></tr>`;
+  });
+  h+=`<tr class="summe"><td>Summe</td><td data-asum="et"></td><td data-asum="mt"></td><td class="tr" data-asum="ex"></td><td data-asum="mx"></td><td></td></tr></tbody></table></div>
+    <div class="zeile" style="margin-top:8px"><button type="button" class="klein" data-aktion="ausZeilePlus">+ Zeile</button><span class="muted klein">Graue Felder: mögliche Punkte. Leer lassen, wenn es zu einem Begriff z. B. keinen Transfer gibt.</span></div></div>
+    <div class="karte"><h3>Notizen</h3><textarea data-af="notiz" style="min-height:90px;width:100%" placeholder="Beobachtungen, Rückmeldung an den Schüler …">${esc(a.notiz||'')}</textarea></div></div>
+    <div id="ausSeite"></div></div>`;
+  ed.innerHTML=h;
+  zeigeAusSeite();
+}
+function zeigeAusSeite(){
+  const k=kurs(), a=ausAktuell(); if(!a || !$('ausSeite')) return;
+  const e=ausErgebnis(a);
+  const su={et:e.t.sum, mt:e.t.max, ex:e.x.sum, mx:e.x.max};
+  Object.entries(su).forEach(([key,v])=>{ const el=document.querySelector(`#ausEditor [data-asum="${key}"]`); if(el) el.textContent=fmt(v); });
+  a.zeilen.forEach((z,i)=>[['et','mt'],['ex','mx']].forEach(([ek,mk])=>{
+    const el=document.querySelector(`#ausEditor input[data-az="${ek}"][data-i="${i}"]`); if(!el) return;
+    const m=ausZahl(z[mk]), w=ausZahl(z[ek]);
+    el.classList.toggle('zuviel', w!=null && (m==null || w>m));
+  }));
+  const zeile=(t,np,info)=>`<span>${t}${info?`<br><span class="muted klein">${info}</span>`:''}</span><b class="${notenKlasse(np)}">${np==null?'–':np}</b>`;
+  const teilInfo=x=> x.max>0 ? `${fmt(x.sum)} / ${fmt(x.max)} Punkte${x.offen?` · ${x.offen} offen`:''}` : 'keine möglichen Punkte';
+  let h=`<div class="karte" style="padding:14px 16px"><h3>Auswertung</h3><div class="ausNoten">
+    ${zeile('Note Theorie (×2)', e.t.np, teilInfo(e.t))}
+    ${zeile('Note Transfer (×3)', e.x.np, teilInfo(e.x))}
+    <span>Note Darstellung (×1)<br><span class="muted klein">von Hand, 0–15 Punkte</span></span><input data-af="darst" inputmode="numeric" value="${a.darst==null?'':a.darst}" aria-label="Note Darstellung">
+  </div>
+  <p class="ausFormel">Gesamtnote = (Darstellung + 2 × Theorie + 3 × Transfer) / 6${e.gw && e.gw!==6?` · hier ohne ${[e.t.max>0?'':'Theorie', e.x.max>0?'':'Transfer'].filter(Boolean).join(' und ')}, geteilt durch ${e.gw}`:''}${e.roh!=null?` = <b>${fmt(e.roh,2)}</b>`:''}</p>
+  <div class="refNP ${notenKlasse(e.np)}"><span>Gesamtnote (Notenpunkte)</span><b>${e.np==null?'–':e.np}</b></div>`;
+  if(e.np==null) h+=`<p class="klein" style="margin:0">${[e.t.max>0 && e.t.np==null?'Theorie':'', e.x.max>0 && e.x.np==null?'Transfer':'', e.d==null?'Darstellung':''].filter(Boolean).join(', ')||'Punkte'} noch nicht vollständig.</p>`;
+  if(a.mdl.length){
+    const m=a.mdl[0], ist=mdlWert(k,m.sid,m.h,m.i);
+    h+=`<div class="refHinweis ok">✓ Als mündliche Note eingetragen: ${m.h}. HJ, mdl ${m.i+1} (${ist==null?'–':ist} P.)<br>Änderungen am Bogen werden automatisch übernommen.</div>`;
+  } else {
+    h+=`<button class="primary" data-aktion="ausEintragen" style="width:100%;margin-top:10px" ${e.np!=null && a.sids.length?'':'disabled'}>Als mündliche Note eintragen</button>`;
+    if(!a.sids.length) h+=`<p class="klein" style="margin:6px 0 0">Zuerst oben den Schüler wählen.</p>`;
+  }
+  const schl=ausSchluessel(a);
+  [['Theorie',e.t.max],['Transfer',e.x.max]].forEach(([n,max])=>{ if(!(max>0)) return;
+    h+=`<details style="margin-top:12px"><summary class="klein muted" style="cursor:pointer">Notenschlüssel ${n} (${fmt(max)} Punkte, ${esc(schl.name)})</summary><table class="schluesselTab" style="margin-top:6px">${(C.beTabelle(max, schl, 0.5)||[]).map(z=>`<tr class="${notenKlasse(z.punkte)}"><td><b>${z.punkte}</b></td><td>${z.note}</td><td class="r">${z.bis==null||z.bis===z.ab?fmt(z.ab):z.bis<z.ab?'–':fmt(z.ab)+'–'+fmt(z.bis)}</td></tr>`).join('')}</table></details>`; });
+  h+=`</div>`;
+  const fokus=document.activeElement && document.activeElement.dataset && document.activeElement.dataset.af==='darst';
+  const pos=fokus ? document.activeElement.selectionStart : null;
+  $('ausSeite').innerHTML=h;
+  if(fokus){ const d=document.querySelector('#ausSeite input[data-af="darst"]'); if(d){ d.focus(); try{ d.setSelectionRange(pos,pos); }catch(_){} } }
+}
+function ausAktualisiert(k,a){ ausAbgleich(k,a); geaendert(); zeigeAusSeite(); zeigeAusListe(); }
+$('ausEditor').addEventListener('input', e=>{
+  const el=e.target, a=ausAktuell(), k=kurs(); if(!a) return;
+  if(el.dataset.az){
+    const z=a.zeilen[+el.dataset.i]; if(!z) return;
+    if(el.dataset.az==='t'){ z.t=el.value; geaendert(); return; }
+    const v=zahl(el.value); z[el.dataset.az] = v==null || v<0 ? null : v;
+    ausAktualisiert(k,a); return;
+  }
+  const f=el.dataset.af;
+  if(f==='thema' || f==='notiz'){ a[f]=el.value; geaendert(); if(f==='thema') zeigeAusListe(); return; }
+  if(f==='darst'){
+    const v=zahl(el.value);
+    if(el.value.trim()!=='' && (v==null || v<0 || v>15 || !Number.isInteger(v))){ el.classList.add('zuviel'); return; }
+    el.classList.remove('zuviel'); a.darst = v==null ? null : v; ausAktualisiert(k,a);
+  }
+});
+$('ausEditor').addEventListener('change', async e=>{
+  const el=e.target, a=ausAktuell(), k=kurs(); if(!a) return;
+  const f=el.dataset.af;
+  if(f==='darst' && el.classList.contains('zuviel')){ toast('Note Darstellung: ganze Punkte von 0 bis 15.'); return; }
+  if(f==='datum'){ a.datum=el.value; geaendert(); zeigeAusListe(); return; }
+  if(f==='hj'){ a.hj=+el.value; ausAktualisiert(k,a); return; }
+  if(f==='schluessel'){ a.schluessel=el.value; ausAktualisiert(k,a); return; }
+  if(f==='sid'){
+    const neu=el.value, alt=a.sids[0];
+    if(alt && a.mdl.length && !(await frage('Schüler wechseln?', `Die eingetragene mündliche Note von ${ausName(k,a)} wird dabei wieder gelöscht.`, 'Wechseln', 'Abbrechen', true))){ el.value=alt; return; }
+    a.sids = neu ? [neu] : [];
+    ausAbgleich(k,a); geaendert(); zeigeAusfragen(); return;
+  }
+  if(f==='vorlage'){
+    const v=ausVorlageVon(el.value); if(!v) return;
+    const bewertet=a.zeilen.some(z=>z.et!=null || z.ex!=null);
+    if(bewertet && !(await frage('Vorlage wechseln?', `Die Begriffe und Punkte dieser Ausfrage werden durch die Vorlage „${v.name}“ ersetzt. Schüler, Thema, Darstellungsnote und Notizen bleiben erhalten.`, 'Wechseln', 'Abbrechen', true))){ el.value=(a.vorlage||{}).id||'std'; return; }
+    a.vorlage={id:v.id, name:v.name}; a.schluessel=v.schluessel||'mathe'; a.zeilen=ausZeilenAus(v);
+    ausAbgleich(k,a); geaendert(); zeigeAusfragen(); toast(`Vorlage „${v.name}“ übernommen.`);
+  }
+});
+$('ausEditor').addEventListener('click', e=>{
+  const b=e.target.closest('button[data-azweg]'); if(!b) return;
+  const a=ausAktuell(), k=kurs(); if(!a) return;
+  a.zeilen.splice(+b.dataset.azweg,1); ausAbgleich(k,a); geaendert(); zeigeAusEditor(); zeigeAusListe();
+});
+function ausZeilePlus(){
+  const a=ausAktuell(); if(!a) return;
+  a.zeilen.push({t:'', mt:null, mx:null, et:null, ex:null}); geaendert(); zeigeAusEditor();
+  const f=document.querySelector(`#ausEditor input[data-az="t"][data-i="${a.zeilen.length-1}"]`); if(f) f.focus();
+}
+function ausEintragenKlick(){
+  const k=kurs(), a=ausAktuell(); if(!a) return;
+  if(!ausEintragen(k,a)) return;
+  geaendert(); zeigeAusSeite(); zeigeAusListe();
+  const m=a.mdl[a.mdl.length-1];
+  toast(`${refSchueler(k,m.sid).nn}: ${m.wert} Punkte als mündliche Note (${a.hj}. HJ, mdl ${m.i+1}) eingetragen.`);
+}
+async function ausLoeschen(){
+  const k=kurs(), a=ausAktuell(); if(!a) return;
+  const verkn=a.mdl.filter(m=>mdlWert(k,m.sid,m.h,m.i)===m.wert);
+  if(!(await frage('Ausfrage löschen?', `Die Ausfrage von ${ausName(k,a)} wird mit allen Punkten und Notizen gelöscht.${verkn.length?`\n\nDie mündliche Note (${verkn[0].wert} Punkte, ${verkn[0].h}. HJ, mdl ${verkn[0].i+1}) wird dabei auch aus der Übersicht entfernt.`:''}`, 'Löschen', 'Abbrechen', true))) return;
+  verkn.forEach(m=>mdlSetzen(k,m.sid,m.h,m.i,null));
+  k.ausfragen=ausf(k).filter(x=>x!==a); A.ausId=null; geaendert(); zeigeAusfragen();
+}
+
+/* ---- Ausfrage-Vorlagen ---- */
+function ausVorlagenKarte(){
+  const std=ausVorlageNeu().id;
+  const summe=(v,key)=>v.zeilen.reduce((s,z)=>s+(ausZahl(z[key])||0),0);
+  const zeile=v=>{ const eigen=v.id!=='std';
+    return `<li><span class="n"><b>${esc(v.name)}</b>${v.id===std?' <span class="muted klein">· für neue Ausfragen</span>':''}<br><span class="muted klein">${eigen?`${v.zeilen.length} Begriff${v.zeilen.length===1?'':'e'}${v.zeilen.length?': '+esc(v.zeilen.slice(0,4).map(z=>z.t).join(', '))+(v.zeilen.length>4?' …':''):''} · Theorie max. ${fmt(summe(v,'mt'))} · Transfer max. ${fmt(summe(v,'mx'))} · `:'4 leere Zeilen · '}${esc(schluesselVon(v.schluessel||'mathe').name)}${eigen?'':' · fest eingebaut'}</span></span>
+      ${v.id!==std?`<button class="klein" data-av="std" data-id="${esc(v.id)}">Für neue Ausfragen</button>`:''}
+      ${eigen?`<button class="klein" data-av="bearb" data-id="${esc(v.id)}">Bearbeiten</button><button class="klein" data-av="kopie" data-id="${esc(v.id)}">Kopie</button>`:''}
+      <button class="klein" data-av="druck" data-id="${esc(v.id)}">Leer drucken</button>
+      ${eigen?`<button class="link klein" data-av="weg" data-id="${esc(v.id)}">löschen</button>`:''}</li>`; };
+  return `<div class="karte" id="ausVorlagenKarte"><h2>Ausfrage-Vorlagen</h2>
+    <p>Lege feste Begriffe bzw. Definitionen mit den möglichen Punkten für Theorie und Transfer an. Bei einer neuen Ausfrage wählst du die Vorlage aus, und die Zeilen werden übernommen. Du kannst sie dort trotzdem noch anpassen.</p>
+    <ul class="rvListe">${ausVorlagen().map(zeile).join('')}</ul>
+    <div class="zeile"><button data-av="neu">+ Eigene Vorlage</button></div>
+    <p class="klein">Änderungen an einer Vorlage gelten für neue Ausfragen. Bereits angelegte Ausfragen behalten ihre Begriffe.</p></div>`;
+}
+async function ausVorlagenKlick(b){
+  const was=b.dataset.av, id=b.dataset.id, v=id?ausVorlageVon(id):null;
+  if(was==='neu') return ausVorlageBearbeiten({ id:'av_'+uid(), name:'', schluessel:'mathe', zeilen:[{t:'',mt:null,mx:null}] }, true);
+  if(!v) return;
+  if(was==='bearb') return ausVorlageBearbeiten(kopie(v), false);
+  if(was==='kopie'){ const c=kopie(v); c.id='av_'+uid(); c.name=v.name+' (Kopie)'; return ausVorlageBearbeiten(c, true); }
+  if(was==='druck') return drucken(ausBogenHTML(kurs(), null, v), {hoch:true});
+  if(was==='std'){ D.ausVorlageStd=v.id; geaendert(); zeigeDaten(); toast(`Neue Ausfragen verwenden jetzt „${v.name}“.`); return; }
+  if(was==='weg'){
+    if(!(await frage('Vorlage löschen?', `Die Vorlage „${v.name}“ wird gelöscht. Bereits angelegte Ausfragen bleiben unverändert.`, 'Löschen', 'Abbrechen', true))) return;
+    D.ausVorlagen=(D.ausVorlagen||[]).filter(x=>x.id!==v.id); if(D.ausVorlageStd===v.id) delete D.ausVorlageStd;
+    geaendert(); zeigeDaten(); toast('Vorlage gelöscht.');
+  }
+}
+let AV=null;   // gerade bearbeitete Ausfrage-Vorlage {v, neu}
+function ausVorlageBearbeiten(v, neu){ AV={v, neu}; zeigeAusVorlageEditor(); const d=$('dlgAusVorlage'); if(!d.open) d.showModal(); const f=d.querySelector('[data-avf="name"]'); if(f) f.focus(); }
+function zeigeAusVorlageEditor(){
+  const v=AV.v, kb=(t,a,j,dis)=>`<button type="button" class="klein" data-avk="${a}" data-j="${j}"${dis?' disabled':''} title="${t}" aria-label="${t}">${({hoch:'↑',runter:'↓',weg:'✕'})[a]}</button>`;
+  const schl=schluesselListe().filter(x=>x.art!=='be');
+  let h=`<h3>${AV.neu?'Neue Ausfrage-Vorlage':'Ausfrage-Vorlage bearbeiten'}</h3>
+    <div class="rvKopf"><label class="feld">Name der Vorlage<input data-avf="name" value="${esc(v.name)}" placeholder="z. B. Herz-Kreislauf-System"></label>
+    <label class="feld">Notenschlüssel<select data-avf="schluessel">${schl.map(x=>`<option value="${esc(x.id)}"${x.id===(v.schluessel||'mathe')?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>
+    <div class="rvBereich"><div class="avZeile kopfz"><span></span><span>Begriff / Definition</span><span>mögl. Punkte Theorie</span><span>mögl. Punkte Transfer</span><span></span></div>`;
+  v.zeilen.forEach((z,j)=>{
+    h+=`<div class="avZeile"><span class="nr">${j+1}</span><input data-avf="t" data-j="${j}" value="${esc(z.t)}" placeholder="Begriff ${j+1}">
+      <input class="z" data-avf="mt" data-j="${j}" inputmode="decimal" value="${z.mt==null?'':fmt(z.mt)}" aria-label="mögliche Punkte Theorie">
+      <input class="z" data-avf="mx" data-j="${j}" inputmode="decimal" value="${z.mx==null?'':fmt(z.mx)}" aria-label="mögliche Punkte Transfer">
+      <span class="rvKnoepfe">${kb('Zeile nach oben','hoch',j,j===0)}${kb('Zeile nach unten','runter',j,j===v.zeilen.length-1)}${kb('Zeile löschen','weg',j,v.zeilen.length<2)}</span></div>`;
+  });
+  h+=`<div class="zeile" style="margin-top:6px"><button type="button" class="klein" data-avk="plus">+ Zeile</button></div></div><p class="rvInfo" id="avGesamt"></p>`;
+  $('dlgAusVorlageInhalt').innerHTML=h; avSummen();
+}
+function avSummen(){
+  const v=AV.v, s=key=>v.zeilen.reduce((a,z)=>a+(ausZahl(z[key])||0),0), g=$('avGesamt');
+  if(g) g.textContent=`Höchstpunktzahl: Theorie ${fmt(s('mt'))} Punkte, Transfer ${fmt(s('mx'))} Punkte. Die Noten für Theorie und Transfer ergeben sich daraus über den Notenschlüssel.`;
+}
+$('dlgAusVorlage').addEventListener('input', e=>{
+  const el=e.target, f=el.dataset.avf; if(!f||!AV) return; const v=AV.v, j=+el.dataset.j;
+  if(f==='name') v.name=el.value;
+  else if(f==='schluessel') v.schluessel=el.value;
+  else if(f==='t') v.zeilen[j].t=el.value;
+  else if(f==='mt'||f==='mx'){ const z=zahl(el.value); v.zeilen[j][f]= z==null||z<0 ? null : z; avSummen(); }
+});
+$('dlgAusVorlage').addEventListener('change', e=>{ if(e.target.dataset.avf==='schluessel' && AV) AV.v.schluessel=e.target.value; });
+$('dlgAusVorlage').addEventListener('click', e=>{
+  const k=e.target.closest('[data-avk]');
+  if(k && AV){
+    const l=AV.v.zeilen, j=+k.dataset.j, a=k.dataset.avk, tausch=(x,y)=>{ if(y<0||y>=l.length) return; [l[x],l[y]]=[l[y],l[x]]; };
+    if(a==='plus') l.push({t:'',mt:null,mx:null});
+    else if(a==='hoch') tausch(j,j-1); else if(a==='runter') tausch(j,j+1); else if(a==='weg' && l.length>1) l.splice(j,1);
+    zeigeAusVorlageEditor();
+    if(a==='plus'){ const f=document.querySelector(`[data-avf="t"][data-j="${l.length-1}"]`); if(f) f.focus(); }
+    return;
+  }
+  const b=e.target.closest('[data-avaktion]'); if(!b) return;
+  if(b.dataset.avaktion==='abbrechen'){ $('dlgAusVorlage').close(); AV=null; return; }
+  ausVorlageSpeichern();
+});
+$('dlgAusVorlage').addEventListener('cancel', e=>{ e.preventDefault(); $('dlgAusVorlage').close(); AV=null; });
+function ausVorlageSpeichern(){
+  const v=AV.v, fehler=[];
+  v.name=(v.name||'').trim();
+  v.zeilen=v.zeilen.map(z=>({t:String(z.t||'').trim(), mt:ausZahl(z.mt), mx:ausZahl(z.mx)})).filter(z=>z.t || z.mt!=null || z.mx!=null);
+  if(!v.name) fehler.push('Gib der Vorlage einen Namen.');
+  else if(ausVorlagen().some(x=>x.id!==v.id && x.name.toLowerCase()===v.name.toLowerCase())) fehler.push(`Es gibt schon eine Vorlage „${v.name}“.`);
+  if(!v.zeilen.length) fehler.push('Die Vorlage braucht mindestens eine Zeile.');
+  v.zeilen.forEach((z,j)=>{ if(!z.t) fehler.push(`Zeile ${j+1} braucht einen Begriff.`); });
+  if(v.zeilen.length && !v.zeilen.some(z=>z.mt>0 || z.mx>0)) fehler.push('Trage bei mindestens einer Zeile mögliche Punkte ein.');
+  if(fehler.length){ if(!v.zeilen.length) v.zeilen=[{t:'',mt:null,mx:null}]; zeigeAusVorlageEditor(); dialog('Vorlage noch nicht vollständig', fehler.join('\n')).then(()=>{ if(AV && !$('dlgAusVorlage').open) $('dlgAusVorlage').showModal(); }); return; }
+  D.ausVorlagen=D.ausVorlagen||[];
+  const i=D.ausVorlagen.findIndex(x=>x.id===v.id);
+  if(i>=0) D.ausVorlagen[i]=kopie(v); else D.ausVorlagen.push(kopie(v));
+  $('dlgAusVorlage').close(); AV=null; geaendert();
+  if(A.seite==='daten') zeigeDaten();
+  if(A.seite==='referate' && A.mdlArt==='ausfrage') zeigeAusfragen();
+  toast(`Vorlage „${v.name}“ gespeichert.`);
+}
+function ausAlsVorlage(){
+  const a=ausAktuell(); if(!a) return;
+  ausVorlageBearbeiten({ id:'av_'+uid(), name:a.thema||'', schluessel:a.schluessel||'mathe', zeilen:a.zeilen.map(z=>({t:z.t, mt:z.mt, mx:z.mx})) }, true);
+}
+
+// Ausgefüllter (oder leerer) Ausfrage-Bogen zum Drucken, A4 hoch
+function ausBogenHTML(k, a, vorlage){
+  const leer=!a;
+  if(leer){ const v=vorlage||ausVorlageNeu(); a={ sids:[], mdl:[], hj:'', datum:'', thema:'', vorlage:{id:v.id,name:v.name}, schluessel:v.schluessel||'mathe', zeilen:ausZeilenAus(v), darst:null, notiz:'' }; }
+  k = k || {fach:'', klasse:'', schuljahr:''};
+  const e=ausErgebnis(a), s=leer?null:ausSchueler(k,a);
+  const L='text-align:left;', TH='background:#e3efef;', Y='background:#fff2cc;';
+  const w=(v,platz)=> v==null ? (platz||'') : fmt(v);
+  const zeilen = a.zeilen.length ? a.zeilen : [];
+  const extra = leer ? Math.max(0, 8-zeilen.length) : 0;
+  let h=`<div style="font-size:9.5pt">${druckLogo()}<h1 style="color:#1d5c63;margin:0">Bewertungsbogen Ausfrage</h1>${a.vorlage && a.vorlage.id!=='std'?`<div class="sub" style="margin:0">${esc(a.vorlage.name)}</div>`:''}
+    <div class="sub">${esc(k.fach)} · Klasse ${esc(k.klasse)}${k.schuljahr?' · Schuljahr '+esc(k.schuljahr):''}</div>
+    <div class="logoEnde"></div><table><tr><th style="${L}width:16%">Name</th><td style="${L}width:34%">${s?esc(s.nn+', '+s.vn):''}</td><th style="${L}width:16%">Datum</th><td style="${L}">${datumText(a.datum)}</td></tr>
+    <tr><th style="${L}">Thema</th><td style="${L}" colspan="3">${esc(a.thema)}</td></tr>
+    <tr><th style="${L}">Halbjahr</th><td style="${L}">${a.hj?a.hj+'. Halbjahr':''}</td><th style="${L}">Lehrkraft</th><td style="${L}">${esc(k.lehrkraft||D.lehrkraft||'')}</td></tr></table>
+    <table style="margin-top:8pt"><thead><tr><th style="${L}${TH}width:40%">Begriff / Definition</th><th style="${TH}">erreichte Punkte Theorie</th><th style="${TH}">mögliche Punkte Theorie</th><th style="${TH}">erreichte Punkte Transfer</th><th style="${TH}">mögliche Punkte Transfer</th></tr></thead><tbody>`;
+  zeilen.forEach(z=>{ h+=`<tr style="height:${leer?'22pt':'auto'}"><td style="${L}">${esc(z.t)}</td><td>${leer?'':w(z.et)}</td><td>${w(z.mt)}</td><td>${leer?'':w(z.ex)}</td><td>${w(z.mx)}</td></tr>`; });
+  for(let i=0;i<extra;i++) h+=`<tr style="height:22pt"><td></td><td></td><td></td><td></td><td></td></tr>`;
+  const leerSumme='____';
+  h+=`<tr><td style="${L}"><b>Summe</b></td><td><b>${leer?leerSumme:fmt(e.t.sum)}</b></td><td><b>${e.t.max>0?fmt(e.t.max):(leer?leerSumme:'')}</b></td><td><b>${leer?leerSumme:fmt(e.x.sum)}</b></td><td><b>${e.x.max>0?fmt(e.x.max):(leer?leerSumme:'')}</b></td></tr></tbody></table>
+    <table style="width:auto;min-width:55%;margin-top:8pt"><tr><th style="${L}${TH}">Teilnote</th><th style="${TH}">Gewicht</th><th style="${TH}">Notenpunkte</th></tr>
+    <tr><td style="${L}">Note Theorie</td><td>× 2</td><td>${e.t.np==null?'____':e.t.np}</td></tr>
+    <tr><td style="${L}">Note Transfer</td><td>× 3</td><td>${e.x.np==null?'____':e.x.np}</td></tr>
+    <tr><td style="${L}">Note Darstellung</td><td>× 1</td><td>${e.d==null?'____':e.d}</td></tr>
+    <tr><td style="${L}${Y}"><b>Gesamtnote</b><br><span style="font-size:8pt;color:#555">(Darstellung + 2 × Theorie + 3 × Transfer) / 6${e.roh!=null?' = '+fmt(e.roh,2):''}</span></td><td style="${Y}"></td><td style="${Y}font-size:12pt"><b>${e.np==null?'____':e.np}</b></td></tr></table>`;
+  if(leer){
+    const schl=ausSchluessel(a);
+    [['Theorie',e.t.max],['Transfer',e.x.max]].forEach(([n,max])=>{ if(!(max>0)) return; const z=C.beTabelle(max, schl, 0.5)||[];
+      h+=`<h3 style="color:#1d5c63;margin:9pt 0 3pt;font-size:11pt">Notenschlüssel ${n} (${fmt(max)} Punkte → Notenpunkte)</h3><table><tr><th style="${TH}">NP</th>${z.map(x=>`<th style="${TH}">${x.punkte}</th>`).join('')}</tr><tr><th style="${TH}">Punkte</th>${z.map(x=>`<td style="font-size:8pt">${x.bis!=null&&x.bis<x.ab?'–':x.bis==null||x.bis===x.ab?fmt(x.ab):fmt(x.ab)+'–'+fmt(x.bis)}</td>`).join('')}</tr></table>`; });
+  }
+  h+=`<table style="margin-top:8pt"><tr><th style="${L}${TH}">Notizen</th></tr><tr style="height:${leer||!a.notiz?'60pt':'auto'};vertical-align:top"><td style="${L}">${esc(a.notiz||'').replace(/\n/g,'<br>')}</td></tr>
+    <tr><td style="${L}height:26pt;vertical-align:bottom"><b>Datum, Unterschrift Lehrkraft:</b></td></tr></table></div>`;
+  return h;
+}
+
 /* ================= Notenschlüssel-Rechner ================= */
 function zeigeSchluesselrechner(){
   const sel=$('nsSchluessel'), alt=sel.value || (D.nsLetzter||'mathe');
@@ -3414,6 +3846,7 @@ function zeigeDaten(){
   ${fachbegriffeKarte()}
   ${kiKarte()}
   ${refVorlagenKarte()}
+  ${ausVorlagenKarte()}
   ${darstellungKarte()}
   <div class="karte"><h2>App-Version</h2><p>Du verwendest Version <b>${versionText(APP_VERSION)}</b>. Die App sucht auch selbst regelmäßig nach Updates (beim Öffnen und stündlich).</p>
     <div class="zeile"><button data-aktion="updatePruefen">Auf Update prüfen</button><button data-aktion="alleNeuerungen">Neuerungen anzeigen</button></div>
@@ -3429,6 +3862,7 @@ function zeigeDaten(){
   $('daten').querySelectorAll('[data-pkweg]').forEach(b=>b.onclick=()=>passkeyEntfernen(b.dataset.pkweg));
   $('daten').querySelectorAll('[data-fkat]').forEach(b=>b.onclick=async()=>{ await formulierungenBearbeiten(b.dataset.fkat); zeigeDaten(); });
   $('daten').querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>refVorlagenKlick(b));
+  $('daten').querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>ausVorlagenKlick(b));
 }
 
 /* ---- Eigene Notenschlüssel ---- */
@@ -3698,6 +4132,10 @@ const AKTIONEN = {
   druckUebersicht, druckKlassenliste, druckNachweis, nsKopieren, nsDrucken,
   refEintragen: ()=>refEintragenKlick(), refLoeschen, refDrucken: ()=>{ const k=kurs(), r=refs(k).find(x=>x.id===A.refId); if(r) drucken(refBogenHTML(k,r),{hoch:true}); },
   refLeerDrucken: ()=>{ const k=kurs(), r=k&&refs(k).find(x=>x.id===A.refId); drucken(refBogenHTML(k,null,r?refDef(r):refVorlageNeu()),{hoch:true}); },
+  ausEintragen: ()=>ausEintragenKlick(), ausLoeschen, ausZeilePlus, ausAlsVorlage,
+  ausDrucken: ()=>{ const k=kurs(), a=ausAktuell(); if(a) drucken(ausBogenHTML(k,a),{hoch:true}); },
+  ausLeerDrucken: ()=>{ const k=kurs(), a=ausAktuell(); drucken(ausBogenHTML(k,null,a?ausVorlageVon((a.vorlage||{}).id)||ausVorlageNeu():ausVorlageNeu()),{hoch:true}); },
+  ausVorlagenVerwalten: ()=>{ zeigeSeite('daten'); const c=$('ausVorlagenKarte'); if(c) c.scrollIntoView({block:'start'}); },
   refVorlagenVerwalten: ()=>{ zeigeSeite('daten'); const c=$('refVorlagenKarte'); if(c) c.scrollIntoView({block:'start'}); },
   refVorlageAktualisieren: ()=>{ const k=kurs(), r=k&&refs(k).find(x=>x.id===A.refId), v=r&&refVorlageVon(refDef(r).id); if(v) refVorlageSetzen(k,r,v); },
   bogenAlleDrucken, zkExport, zkImport, alleNeuerungen, updatePruefen, appInstallieren,
