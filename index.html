@@ -320,7 +320,9 @@ dialog .formular{display:grid;gap:12px;margin-top:6px}
 /* Referatsbogen-Vorlagen */
 dialog.vorlage{max-width:980px}
 dialog.vorlage .inhalt{max-height:76vh}
-.rvKopf{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px}
+.rvKopf{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.rvKopf .hinweis{grid-column:1/-1;margin:-4px 0 0}
+@media (max-width:700px){ .rvKopf{grid-template-columns:1fr} }
 .rvBereich{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--panel)}
 .rvBereichKopf{display:grid;grid-template-columns:34px 1fr 120px auto;gap:10px;align-items:end;margin-bottom:8px}
 .rvBereichKopf .bu{font-weight:700;font-size:18px;color:var(--accent);padding-bottom:9px}
@@ -333,6 +335,7 @@ dialog.vorlage .inhalt{max-height:76vh}
 .rvKnoepfe button{padding:6px 9px;min-width:34px}
 .rvInfo{font-size:13px;color:var(--muted);margin:4px 0 0}
 .rvListe{list-style:none;padding:0;margin:0 0 10px}
+.rvGruppe{margin:14px 0 2px;font-size:14px;color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:4px}
 .rvListe li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line2)}
 .rvListe li:first-child{border-top:none}
 .rvListe .n{flex:1;min-width:200px}
@@ -1472,10 +1475,13 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 40;
+const APP_VERSION = 41;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:41, datum:'09.12.2026', punkte:[
+    'Referatsbögen und Ausfrage-Vorlagen können jetzt eine Kategorie bekommen, z. B. „Paed“. Eine solche Vorlage wird nur bei Kursen zur Auswahl angeboten, in deren Fach oder Klasse das Wort vorkommt (z. B. „12S1 · Paed“). Groß- und Kleinschreibung spielt keine Rolle, mehrere Kategorien trennst du mit Komma.',
+    'Vorlagen ohne Kategorie stehen wie bisher in allen Kursen zur Verfügung. Unter „Daten & Einstellungen“ siehst du weiterhin alle Vorlagen, jetzt nach Kategorie gruppiert.']},
   {v:40, datum:'09.12.2026', punkte:[
     'Der Reiter „Referate“ heißt jetzt „Mündlich“. Oben wählst du zwischen Referat, Ausfrage und Unterrichtsbeitrag. Deine bisherigen Referate sind unverändert unter „Referat“ zu finden.',
     'Neu: Ausfrage-Bogen. Je Begriff bzw. Definition trägst du die erreichten und möglichen Punkte für Theorie und Transfer ein. Die Noten für Theorie und Transfer berechnet die App über den Notenschlüssel, die Note für die Darstellung trägst du selbst ein.',
@@ -2890,6 +2896,31 @@ const REF_STD = { id:'std', name:'Standard-Referatsbogen', schluessel:'mathe', b
 function refVorlagen(){ return [REF_STD, ...(D.refVorlagen||[])]; }
 function refVorlageVon(id){ return refVorlagen().find(v=>v.id===id) || null; }
 function refVorlageNeu(){ return refVorlageVon(D.refVorlageStd) || REF_STD; }
+// Kategorie einer Vorlage (optional, mehrere durch Komma getrennt): Die Vorlage erscheint nur bei Kursen,
+// in deren Klasse oder Fach eine der Kategorien vorkommt (Groß-/Kleinschreibung egal). Ohne Kategorie überall.
+function vorlageKategorien(v){ return String((v&&v.kategorie)||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean); }
+function vorlagePasst(v,k){
+  const kat=vorlageKategorien(v); if(!kat.length || !k) return true;
+  const name=norm(`${k.klasse||''} ${k.fach||''}`);
+  return kat.some(x=>name.includes(norm(x)));
+}
+function refVorlageNeuFuer(k){ const v=refVorlageNeu(); return vorlagePasst(v,k) ? v : REF_STD; }
+// Vorlagen-Liste in den Einstellungen, nach Kategorie gruppiert (ohne Kategorie zuerst)
+function vorlagenGruppiert(liste, zeile){
+  const gruppen=new Map();
+  liste.forEach(v=>{ const kat=vorlageKategorien(v), key=kat.map(norm).sort().join(', ');
+    if(!gruppen.has(key)) gruppen.set(key, {name:kat.join(', '), l:[]}); gruppen.get(key).l.push(v); });
+  const keys=[...gruppen.keys()].sort((a,b)=> (a===''?-1:b===''?1:a.localeCompare(b,'de')));
+  if(keys.length===1 && keys[0]==='') return `<ul class="rvListe">${liste.map(zeile).join('')}</ul>`;
+  return keys.map(key=>{ const g=gruppen.get(key);
+    return `<h4 class="rvGruppe">${key===''?'Ohne Kategorie <span class="muted klein">· in allen Kursen</span>':'Kategorie: '+esc(g.name)} <span class="muted klein">(${g.l.length})</span></h4><ul class="rvListe">${g.l.map(zeile).join('')}</ul>`; }).join('');
+}
+function kategorieText(v){ const kat=vorlageKategorien(v); return kat.length ? ` · Kategorie: ${esc(kat.join(', '))}` : ''; }
+function kategorieFeld(v, attr){
+  const faecher=[...new Set(D.kurse.map(k=>k.fach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+  return `<label class="feld">Kategorie (optional)<input ${attr}="kategorie" list="kategorieListe" value="${esc(v.kategorie||'')}" placeholder="z. B. Paed"><datalist id="kategorieListe">${faecher.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></label>
+    <p class="klein muted hinweis">Mit Kategorie erscheint die Vorlage nur bei Kursen, in deren Fach oder Klasse das Wort vorkommt (z. B. „Paed“ bei „12S1 · Paed“). Mehrere Kategorien mit Komma trennen. Leer lassen: überall. In den Einstellungen werden die Vorlagen nach Kategorie gruppiert.</p>`;
+}
 function refDef(r){ return (r && r.vorlage && Array.isArray(r.vorlage.bereiche)) ? r.vorlage : REF_STD; }
 function refMax(def){ return def.bereiche.reduce((a,b)=>a+b.k.length*4*(Number(b.faktor)||0), 0); }
 function refSchluessel(def){ return schluesselVon(def.schluessel||'mathe'); }
@@ -3010,7 +3041,7 @@ $('refListe').addEventListener('click', e=>{
 });
 function refNeu(hj){
   const k=kurs();
-  const r={ id:uid(), erstellt:Date.now(), vorlage:kopie(refVorlageNeu()), hj, sids:[], datum:heuteISO(), thema:'', soll:'', ist:'', w:{}, n:{}, staerken:'', entwicklung:'', anmerkungen:'', fragen:'', mdl:[] };
+  const r={ id:uid(), erstellt:Date.now(), vorlage:kopie(refVorlageNeuFuer(k)), hj, sids:[], datum:heuteISO(), thema:'', soll:'', ist:'', w:{}, n:{}, staerken:'', entwicklung:'', anmerkungen:'', fragen:'', mdl:[] };
   refs(k).push(r); A.refId=r.id; geaendert(); zeigeReferate();
   const s=document.querySelector('#refEditor select[data-rf="sid"]'); if(s) s.focus();
 }
@@ -3195,7 +3226,8 @@ function refEinzelText(r){
 }
 /* ---- Eigene Referatsbögen (Vorlagen) ---- */
 function refVorlagenOptionen(aktId, fremd){
-  return refVorlagen().map(v=>`<option value="${esc(v.id)}"${v.id===aktId?' selected':''}>${esc(v.name)}</option>`).join('')
+  const k=kurs();
+  return refVorlagen().filter(v=>v.id===aktId || vorlagePasst(v,k)).map(v=>`<option value="${esc(v.id)}"${v.id===aktId?' selected':''}>${esc(v.name)}</option>`).join('')
     + (fremd?`<option value="${esc(fremd.id)}" selected>${esc(fremd.name)} (gelöscht)</option>`:'');
 }
 function refHatBewertung(r){ return Object.keys(r.w||{}).length>0 || Object.values(r.v||{}).some(x=>x && Object.keys(x.w||{}).length); }
@@ -3213,7 +3245,7 @@ async function refVorlageSetzen(k,r,v){
 function refVorlagenKarte(){
   const std=refVorlageNeu().id;
   const zeile=v=>{ const eigen=v.id!=='std', n=v.bereiche.reduce((a,b)=>a+b.k.length,0);
-    return `<li><span class="n"><b>${esc(v.name)}</b>${v.id===std?' <span class="muted klein">· für neue Referate</span>':''}<br><span class="muted klein">${v.bereiche.map(b=>esc(b.name)+(Number(b.faktor)!==1?' ×'+fmt(Number(b.faktor)):'')).join(' · ')} · ${n} Kriterien · max. ${fmt(refMax(v))} Punkte · ${esc(refSchluessel(v).name)}${eigen?'':' · fest eingebaut'}</span></span>
+    return `<li><span class="n"><b>${esc(v.name)}</b>${v.id===std?' <span class="muted klein">· für neue Referate</span>':''}<br><span class="muted klein">${v.bereiche.map(b=>esc(b.name)+(Number(b.faktor)!==1?' ×'+fmt(Number(b.faktor)):'')).join(' · ')} · ${n} Kriterien · max. ${fmt(refMax(v))} Punkte · ${esc(refSchluessel(v).name)}${kategorieText(v)}${eigen?'':' · fest eingebaut'}</span></span>
       ${v.id!==std?`<button class="klein" data-rv="std" data-id="${esc(v.id)}">Für neue Referate</button>`:''}
       ${eigen?`<button class="klein" data-rv="bearb" data-id="${esc(v.id)}">Bearbeiten</button>`:''}
       <button class="klein" data-rv="kopie" data-id="${esc(v.id)}">${eigen?'Kopie':'Als Vorlage kopieren'}</button>
@@ -3221,7 +3253,7 @@ function refVorlagenKarte(){
       ${eigen?`<button class="link klein" data-rv="weg" data-id="${esc(v.id)}">löschen</button>`:''}</li>`; };
   return `<div class="karte" id="refVorlagenKarte"><h2>Referatsbögen</h2>
     <p>Bereiche, Kriterien, Gewichtung und Notenschlüssel lassen sich in eigenen Bögen frei festlegen. Pro Kriterium gibt es 0–4 Punkte. Beim Referat wählst du dann den passenden Bogen aus.</p>
-    <ul class="rvListe">${refVorlagen().map(zeile).join('')}</ul>
+    ${vorlagenGruppiert(refVorlagen(), zeile)}
     <div class="zeile"><button data-rv="neu">+ Eigener Bogen</button></div>
     <p class="klein">Änderungen an einem Bogen gelten für neue Referate. Bereits angelegte Referate behalten ihre Fassung, bis du dort „Neue Fassung übernehmen“ wählst.</p></div>`;
 }
@@ -3247,7 +3279,7 @@ function zeigeRefVorlageEditor(){
   const schl=schluesselListe().filter(x=>x.art!=='be');
   let h=`<h3>${RV.neu?'Neuer Referatsbogen':'Referatsbogen bearbeiten'}</h3>
     <div class="rvKopf"><label class="feld">Name des Bogens<input data-rvf="name" value="${esc(v.name)}" placeholder="z. B. Präsentation Pflegeplanung"></label>
-    <label class="feld">Notenschlüssel<select data-rvf="schluessel">${schl.map(x=>`<option value="${esc(x.id)}"${x.id===(v.schluessel||'mathe')?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>`;
+    <label class="feld">Notenschlüssel<select data-rvf="schluessel">${schl.map(x=>`<option value="${esc(x.id)}"${x.id===(v.schluessel||'mathe')?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>${kategorieFeld(v,'data-rvf')}</div>`;
   v.bereiche.forEach((b,i)=>{
     h+=`<div class="rvBereich"><div class="rvBereichKopf"><span class="bu">${'ABCDEFGHIJKLMNOP'.charAt(i)}</span>
       <label class="feld">Bereich<input data-rvf="bname" data-i="${i}" value="${esc(b.name)}" placeholder="z. B. Inhalt"></label>
@@ -3271,6 +3303,7 @@ $('dlgVorlage').addEventListener('input', e=>{
   const el=e.target, f=el.dataset.rvf; if(!f||!RV) return; const v=RV.v, i=+el.dataset.i, j=+el.dataset.j;
   if(f==='name') v.name=el.value;
   else if(f==='schluessel') v.schluessel=el.value;
+  else if(f==='kategorie') v.kategorie=el.value;
   else if(f==='bname') v.bereiche[i].name=el.value;
   else if(f==='faktor'){ const z=parseFloat(el.value.replace(',','.')); v.bereiche[i].faktor=isFinite(z)?z:0; rvSummen(); }
   else if(f==='kt') v.bereiche[i].k[j][0]=el.value;
@@ -3298,6 +3331,7 @@ $('dlgVorlage').addEventListener('cancel', e=>{ e.preventDefault(); $('dlgVorlag
 function refVorlageSpeichern(){
   const v=RV.v, fehler=[];
   v.name=(v.name||'').trim();
+  v.kategorie=vorlageKategorien(v).join(', '); if(!v.kategorie) delete v.kategorie;
   v.bereiche.forEach(b=>{ b.name=(b.name||'').trim(); b.faktor=Number(b.faktor)||0; b.k=b.k.map(([t,d])=>[String(t||'').trim(), String(d||'').trim()]).filter(([t,d])=>t||d); b.k.forEach(x=>{ if(!x[0]) x[0]=x[1]; x[1]=x[1]===x[0]?'':x[1]; }); });
   if(!v.name) fehler.push('Gib dem Bogen einen Namen.');
   else if(refVorlagen().some(x=>x.id!==v.id && x.name.toLowerCase()===v.name.toLowerCase())) fehler.push(`Es gibt schon einen Bogen „${v.name}“.`);
@@ -3395,6 +3429,7 @@ const AUS_STD = { id:'std', name:'Freie Ausfrage', schluessel:'mathe', zeilen:[1
 function ausVorlagen(){ return [AUS_STD, ...(D.ausVorlagen||[])]; }
 function ausVorlageVon(id){ return ausVorlagen().find(v=>v.id===id) || null; }
 function ausVorlageNeu(){ return ausVorlageVon(D.ausVorlageStd) || AUS_STD; }
+function ausVorlageNeuFuer(k){ const v=ausVorlageNeu(); return vorlagePasst(v,k) ? v : AUS_STD; }
 function ausSchluessel(a){ return schluesselVon(a.schluessel||'mathe'); }
 function ausNorm(a){
   if(!Array.isArray(a.zeilen)) a.zeilen=[];
@@ -3477,7 +3512,7 @@ $('ausListe').addEventListener('click', e=>{
 });
 function ausZeilenAus(v){ return (v.zeilen||[]).map(z=>({ t:z.t||'', mt:ausZahl(z.mt), mx:ausZahl(z.mx), et:null, ex:null })); }
 function ausNeu(hj){
-  const k=kurs(), v=ausVorlageNeu();
+  const k=kurs(), v=ausVorlageNeuFuer(k);
   const a={ id:uid(), erstellt:Date.now(), hj, sids:[], datum:heuteISO(), thema:'', vorlage:{id:v.id, name:v.name}, schluessel:v.schluessel||'mathe',
     zeilen:ausZeilenAus(v), darst:null, notiz:'', mdl:[] };
   ausf(k).push(a); A.ausId=a.id; geaendert(); zeigeAusfragen();
@@ -3486,7 +3521,8 @@ function ausNeu(hj){
 function ausAktuell(){ const k=kurs(); return k ? ausf(k).find(x=>x.id===A.ausId) : null; }
 function ausVorlagenOptionen(a){
   const v=a.vorlage||{}, bekannt=ausVorlageVon(v.id);
-  return ausVorlagen().map(x=>`<option value="${esc(x.id)}"${x.id===v.id?' selected':''}>${esc(x.name)}</option>`).join('')
+  const k=kurs();
+  return ausVorlagen().filter(x=>x.id===v.id || vorlagePasst(x,k)).map(x=>`<option value="${esc(x.id)}"${x.id===v.id?' selected':''}>${esc(x.name)}</option>`).join('')
     + (!bekannt && v.id ? `<option value="${esc(v.id)}" selected>${esc(v.name||'Vorlage')} (gelöscht)</option>` : '');
 }
 function zeigeAusEditor(){
@@ -3628,14 +3664,14 @@ function ausVorlagenKarte(){
   const std=ausVorlageNeu().id;
   const summe=(v,key)=>v.zeilen.reduce((s,z)=>s+(ausZahl(z[key])||0),0);
   const zeile=v=>{ const eigen=v.id!=='std';
-    return `<li><span class="n"><b>${esc(v.name)}</b>${v.id===std?' <span class="muted klein">· für neue Ausfragen</span>':''}<br><span class="muted klein">${eigen?`${v.zeilen.length} Begriff${v.zeilen.length===1?'':'e'}${v.zeilen.length?': '+esc(v.zeilen.slice(0,4).map(z=>z.t).join(', '))+(v.zeilen.length>4?' …':''):''} · Theorie max. ${fmt(summe(v,'mt'))} · Transfer max. ${fmt(summe(v,'mx'))} · `:'4 leere Zeilen · '}${esc(schluesselVon(v.schluessel||'mathe').name)}${eigen?'':' · fest eingebaut'}</span></span>
+    return `<li><span class="n"><b>${esc(v.name)}</b>${v.id===std?' <span class="muted klein">· für neue Ausfragen</span>':''}<br><span class="muted klein">${eigen?`${v.zeilen.length} Begriff${v.zeilen.length===1?'':'e'}${v.zeilen.length?': '+esc(v.zeilen.slice(0,4).map(z=>z.t).join(', '))+(v.zeilen.length>4?' …':''):''} · Theorie max. ${fmt(summe(v,'mt'))} · Transfer max. ${fmt(summe(v,'mx'))} · `:'4 leere Zeilen · '}${esc(schluesselVon(v.schluessel||'mathe').name)}${kategorieText(v)}${eigen?'':' · fest eingebaut'}</span></span>
       ${v.id!==std?`<button class="klein" data-av="std" data-id="${esc(v.id)}">Für neue Ausfragen</button>`:''}
       ${eigen?`<button class="klein" data-av="bearb" data-id="${esc(v.id)}">Bearbeiten</button><button class="klein" data-av="kopie" data-id="${esc(v.id)}">Kopie</button>`:''}
       <button class="klein" data-av="druck" data-id="${esc(v.id)}">Leer drucken</button>
       ${eigen?`<button class="link klein" data-av="weg" data-id="${esc(v.id)}">löschen</button>`:''}</li>`; };
   return `<div class="karte" id="ausVorlagenKarte"><h2>Ausfrage-Vorlagen</h2>
     <p>Lege feste Begriffe bzw. Definitionen mit den möglichen Punkten für Theorie und Transfer an. Bei einer neuen Ausfrage wählst du die Vorlage aus, und die Zeilen werden übernommen. Du kannst sie dort trotzdem noch anpassen.</p>
-    <ul class="rvListe">${ausVorlagen().map(zeile).join('')}</ul>
+    ${vorlagenGruppiert(ausVorlagen(), zeile)}
     <div class="zeile"><button data-av="neu">+ Eigene Vorlage</button></div>
     <p class="klein">Änderungen an einer Vorlage gelten für neue Ausfragen. Bereits angelegte Ausfragen behalten ihre Begriffe.</p></div>`;
 }
@@ -3660,7 +3696,7 @@ function zeigeAusVorlageEditor(){
   const schl=schluesselListe().filter(x=>x.art!=='be');
   let h=`<h3>${AV.neu?'Neue Ausfrage-Vorlage':'Ausfrage-Vorlage bearbeiten'}</h3>
     <div class="rvKopf"><label class="feld">Name der Vorlage<input data-avf="name" value="${esc(v.name)}" placeholder="z. B. Herz-Kreislauf-System"></label>
-    <label class="feld">Notenschlüssel<select data-avf="schluessel">${schl.map(x=>`<option value="${esc(x.id)}"${x.id===(v.schluessel||'mathe')?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>
+    <label class="feld">Notenschlüssel<select data-avf="schluessel">${schl.map(x=>`<option value="${esc(x.id)}"${x.id===(v.schluessel||'mathe')?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>${kategorieFeld(v,'data-avf')}</div>
     <div class="rvBereich"><div class="avZeile kopfz"><span></span><span>Begriff / Definition</span><span>mögl. Punkte Theorie</span><span>mögl. Punkte Transfer</span><span></span></div>`;
   v.zeilen.forEach((z,j)=>{
     h+=`<div class="avZeile"><span class="nr">${j+1}</span><input data-avf="t" data-j="${j}" value="${esc(z.t)}" placeholder="Begriff ${j+1}">
@@ -3679,6 +3715,7 @@ $('dlgAusVorlage').addEventListener('input', e=>{
   const el=e.target, f=el.dataset.avf; if(!f||!AV) return; const v=AV.v, j=+el.dataset.j;
   if(f==='name') v.name=el.value;
   else if(f==='schluessel') v.schluessel=el.value;
+  else if(f==='kategorie') v.kategorie=el.value;
   else if(f==='t') v.zeilen[j].t=el.value;
   else if(f==='mt'||f==='mx'){ const z=zahl(el.value); v.zeilen[j][f]= z==null||z<0 ? null : z; avSummen(); }
 });
@@ -3701,6 +3738,7 @@ $('dlgAusVorlage').addEventListener('cancel', e=>{ e.preventDefault(); $('dlgAus
 function ausVorlageSpeichern(){
   const v=AV.v, fehler=[];
   v.name=(v.name||'').trim();
+  v.kategorie=vorlageKategorien(v).join(', '); if(!v.kategorie) delete v.kategorie;
   v.zeilen=v.zeilen.map(z=>({t:String(z.t||'').trim(), mt:ausZahl(z.mt), mx:ausZahl(z.mx)})).filter(z=>z.t || z.mt!=null || z.mx!=null);
   if(!v.name) fehler.push('Gib der Vorlage einen Namen.');
   else if(ausVorlagen().some(x=>x.id!==v.id && x.name.toLowerCase()===v.name.toLowerCase())) fehler.push(`Es gibt schon eine Vorlage „${v.name}“.`);
@@ -4131,10 +4169,10 @@ const AKTIONEN = {
     kryptoZuruecksetzen(); await kryptoMetaSpeichern(false); D=LEER(); await kvSet('daten',D); fuelleKursWahl(); zeigeSeite('start'); pruefeHinweis(); },
   druckUebersicht, druckKlassenliste, druckNachweis, nsKopieren, nsDrucken,
   refEintragen: ()=>refEintragenKlick(), refLoeschen, refDrucken: ()=>{ const k=kurs(), r=refs(k).find(x=>x.id===A.refId); if(r) drucken(refBogenHTML(k,r),{hoch:true}); },
-  refLeerDrucken: ()=>{ const k=kurs(), r=k&&refs(k).find(x=>x.id===A.refId); drucken(refBogenHTML(k,null,r?refDef(r):refVorlageNeu()),{hoch:true}); },
+  refLeerDrucken: ()=>{ const k=kurs(), r=k&&refs(k).find(x=>x.id===A.refId); drucken(refBogenHTML(k,null,r?refDef(r):refVorlageNeuFuer(k)),{hoch:true}); },
   ausEintragen: ()=>ausEintragenKlick(), ausLoeschen, ausZeilePlus, ausAlsVorlage,
   ausDrucken: ()=>{ const k=kurs(), a=ausAktuell(); if(a) drucken(ausBogenHTML(k,a),{hoch:true}); },
-  ausLeerDrucken: ()=>{ const k=kurs(), a=ausAktuell(); drucken(ausBogenHTML(k,null,a?ausVorlageVon((a.vorlage||{}).id)||ausVorlageNeu():ausVorlageNeu()),{hoch:true}); },
+  ausLeerDrucken: ()=>{ const k=kurs(), a=ausAktuell(); drucken(ausBogenHTML(k,null,a?ausVorlageVon((a.vorlage||{}).id)||ausVorlageNeuFuer(k):ausVorlageNeuFuer(k)),{hoch:true}); },
   ausVorlagenVerwalten: ()=>{ zeigeSeite('daten'); const c=$('ausVorlagenKarte'); if(c) c.scrollIntoView({block:'start'}); },
   refVorlagenVerwalten: ()=>{ zeigeSeite('daten'); const c=$('refVorlagenKarte'); if(c) c.scrollIntoView({block:'start'}); },
   refVorlageAktualisieren: ()=>{ const k=kurs(), r=k&&refs(k).find(x=>x.id===A.refId), v=r&&refVorlageVon(refDef(r).id); if(v) refVorlageSetzen(k,r,v); },
