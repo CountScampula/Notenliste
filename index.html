@@ -320,7 +320,7 @@ dialog .formular{display:grid;gap:12px;margin-top:6px}
 /* Referatsbogen-Vorlagen */
 dialog.vorlage{max-width:980px}
 dialog.vorlage .inhalt{max-height:76vh}
-.rvKopf{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.rvKopf{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;margin-bottom:12px}
 .rvKopf .hinweis{grid-column:1/-1;margin:-4px 0 0}
 @media (max-width:700px){ .rvKopf{grid-template-columns:1fr} }
 .rvBereich{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--panel)}
@@ -1475,10 +1475,13 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 41;
+const APP_VERSION = 42;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:42, datum:'09.12.2026', punkte:[
+    'Referatsbögen und Ausfrage-Vorlagen können jetzt zusätzlich auf Jahrgangsstufen beschränkt werden (11, 12 und/oder 13). Die Stufe des Kurses ergibt sich aus dem Klassennamen, z. B. 12 bei „12S1“.',
+    'Sind Kategorie und Jahrgangsstufe gesetzt, muss beides passen. Ohne Angabe gilt die Vorlage wie bisher überall.']},
   {v:41, datum:'09.12.2026', punkte:[
     'Referatsbögen und Ausfrage-Vorlagen können jetzt eine Kategorie bekommen, z. B. „Paed“. Eine solche Vorlage wird nur bei Kursen zur Auswahl angeboten, in deren Fach oder Klasse das Wort vorkommt (z. B. „12S1 · Paed“). Groß- und Kleinschreibung spielt keine Rolle, mehrere Kategorien trennst du mit Komma.',
     'Vorlagen ohne Kategorie stehen wie bisher in allen Kursen zur Verfügung. Unter „Daten & Einstellungen“ siehst du weiterhin alle Vorlagen, jetzt nach Kategorie gruppiert.']},
@@ -2899,10 +2902,16 @@ function refVorlageNeu(){ return refVorlageVon(D.refVorlageStd) || REF_STD; }
 // Kategorie einer Vorlage (optional, mehrere durch Komma getrennt): Die Vorlage erscheint nur bei Kursen,
 // in deren Klasse oder Fach eine der Kategorien vorkommt (Groß-/Kleinschreibung egal). Ohne Kategorie überall.
 function vorlageKategorien(v){ return String((v&&v.kategorie)||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean); }
+// Jahrgangsstufen einer Vorlage (optional, z. B. [12,13]) und des Kurses (Zahlen 9–13 im Klassennamen, z. B. „12S1“ → 12)
+const STUFEN=[11,12,13];
+function vorlageStufen(v){ return Array.isArray(v&&v.stufen) ? v.stufen.map(Number).filter(x=>Number.isInteger(x)) : []; }
+function kursStufen(k){ return (String((k&&k.klasse)||'').match(/\d+/g)||[]).map(Number).filter(x=>x>=9 && x<=13); }
 function vorlagePasst(v,k){
-  const kat=vorlageKategorien(v); if(!kat.length || !k) return true;
-  const name=norm(`${k.klasse||''} ${k.fach||''}`);
-  return kat.some(x=>name.includes(norm(x)));
+  if(!k) return true;
+  const kat=vorlageKategorien(v), st=vorlageStufen(v);
+  if(kat.length){ const name=norm(`${k.klasse||''} ${k.fach||''}`); if(!kat.some(x=>name.includes(norm(x)))) return false; }
+  if(st.length){ const ks=kursStufen(k); if(!ks.some(x=>st.includes(x))) return false; }
+  return true;
 }
 function refVorlageNeuFuer(k){ const v=refVorlageNeu(); return vorlagePasst(v,k) ? v : REF_STD; }
 // Vorlagen-Liste in den Einstellungen, nach Kategorie gruppiert (ohne Kategorie zuerst)
@@ -2913,13 +2922,14 @@ function vorlagenGruppiert(liste, zeile){
   const keys=[...gruppen.keys()].sort((a,b)=> (a===''?-1:b===''?1:a.localeCompare(b,'de')));
   if(keys.length===1 && keys[0]==='') return `<ul class="rvListe">${liste.map(zeile).join('')}</ul>`;
   return keys.map(key=>{ const g=gruppen.get(key);
-    return `<h4 class="rvGruppe">${key===''?'Ohne Kategorie <span class="muted klein">· in allen Kursen</span>':'Kategorie: '+esc(g.name)} <span class="muted klein">(${g.l.length})</span></h4><ul class="rvListe">${g.l.map(zeile).join('')}</ul>`; }).join('');
+    return `<h4 class="rvGruppe">${key===''?'Ohne Kategorie':'Kategorie: '+esc(g.name)} <span class="muted klein">(${g.l.length})</span></h4><ul class="rvListe">${g.l.map(zeile).join('')}</ul>`; }).join('');
 }
-function kategorieText(v){ const kat=vorlageKategorien(v); return kat.length ? ` · Kategorie: ${esc(kat.join(', '))}` : ''; }
+function kategorieText(v){ const kat=vorlageKategorien(v), st=vorlageStufen(v); return (kat.length ? ` · Kategorie: ${esc(kat.join(', '))}` : '') + (st.length ? ` · Jahrgangsstufe ${st.join(', ')}` : ''); }
 function kategorieFeld(v, attr){
   const faecher=[...new Set(D.kurse.map(k=>k.fach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
   return `<label class="feld">Kategorie (optional)<input ${attr}="kategorie" list="kategorieListe" value="${esc(v.kategorie||'')}" placeholder="z. B. Paed"><datalist id="kategorieListe">${faecher.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></label>
-    <p class="klein muted hinweis">Mit Kategorie erscheint die Vorlage nur bei Kursen, in deren Fach oder Klasse das Wort vorkommt (z. B. „Paed“ bei „12S1 · Paed“). Mehrere Kategorien mit Komma trennen. Leer lassen: überall. In den Einstellungen werden die Vorlagen nach Kategorie gruppiert.</p>`;
+    <div class="feld"><span class="klein" style="font-weight:600;color:var(--muted)">Jahrgangsstufe (optional)</span><div class="zeile" style="gap:14px;min-height:38px">${STUFEN.map(n=>`<label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap"><input type="checkbox" style="width:auto;margin:0" ${attr}="stufe" value="${n}"${vorlageStufen(v).includes(n)?' checked':''}> ${n}</label>`).join('')}</div></div>
+    <p class="klein muted hinweis">Mit Kategorie erscheint die Vorlage nur bei Kursen, in deren Fach oder Klasse das Wort vorkommt (z. B. „Paed“ bei „12S1 · Paed“). Mehrere Kategorien mit Komma trennen. Mit Jahrgangsstufe nur bei Kursen dieser Stufe (aus dem Klassennamen, z. B. 12 bei „12S1“). Sind beide gesetzt, muss beides passen. Leer lassen: überall. In den Einstellungen werden die Vorlagen nach Kategorie gruppiert.</p>`;
 }
 function refDef(r){ return (r && r.vorlage && Array.isArray(r.vorlage.bereiche)) ? r.vorlage : REF_STD; }
 function refMax(def){ return def.bereiche.reduce((a,b)=>a+b.k.length*4*(Number(b.faktor)||0), 0); }
@@ -3304,6 +3314,7 @@ $('dlgVorlage').addEventListener('input', e=>{
   if(f==='name') v.name=el.value;
   else if(f==='schluessel') v.schluessel=el.value;
   else if(f==='kategorie') v.kategorie=el.value;
+  else if(f==='stufe'){ const n=+el.value, l=vorlageStufen(v).filter(x=>x!==n); if(el.checked) l.push(n); v.stufen=l.sort((a,b)=>a-b); }
   else if(f==='bname') v.bereiche[i].name=el.value;
   else if(f==='faktor'){ const z=parseFloat(el.value.replace(',','.')); v.bereiche[i].faktor=isFinite(z)?z:0; rvSummen(); }
   else if(f==='kt') v.bereiche[i].k[j][0]=el.value;
@@ -3332,6 +3343,7 @@ function refVorlageSpeichern(){
   const v=RV.v, fehler=[];
   v.name=(v.name||'').trim();
   v.kategorie=vorlageKategorien(v).join(', '); if(!v.kategorie) delete v.kategorie;
+  v.stufen=vorlageStufen(v); if(!v.stufen.length) delete v.stufen;
   v.bereiche.forEach(b=>{ b.name=(b.name||'').trim(); b.faktor=Number(b.faktor)||0; b.k=b.k.map(([t,d])=>[String(t||'').trim(), String(d||'').trim()]).filter(([t,d])=>t||d); b.k.forEach(x=>{ if(!x[0]) x[0]=x[1]; x[1]=x[1]===x[0]?'':x[1]; }); });
   if(!v.name) fehler.push('Gib dem Bogen einen Namen.');
   else if(refVorlagen().some(x=>x.id!==v.id && x.name.toLowerCase()===v.name.toLowerCase())) fehler.push(`Es gibt schon einen Bogen „${v.name}“.`);
@@ -3716,6 +3728,7 @@ $('dlgAusVorlage').addEventListener('input', e=>{
   if(f==='name') v.name=el.value;
   else if(f==='schluessel') v.schluessel=el.value;
   else if(f==='kategorie') v.kategorie=el.value;
+  else if(f==='stufe'){ const n=+el.value, l=vorlageStufen(v).filter(x=>x!==n); if(el.checked) l.push(n); v.stufen=l.sort((a,b)=>a-b); }
   else if(f==='t') v.zeilen[j].t=el.value;
   else if(f==='mt'||f==='mx'){ const z=zahl(el.value); v.zeilen[j][f]= z==null||z<0 ? null : z; avSummen(); }
 });
@@ -3739,6 +3752,7 @@ function ausVorlageSpeichern(){
   const v=AV.v, fehler=[];
   v.name=(v.name||'').trim();
   v.kategorie=vorlageKategorien(v).join(', '); if(!v.kategorie) delete v.kategorie;
+  v.stufen=vorlageStufen(v); if(!v.stufen.length) delete v.stufen;
   v.zeilen=v.zeilen.map(z=>({t:String(z.t||'').trim(), mt:ausZahl(z.mt), mx:ausZahl(z.mx)})).filter(z=>z.t || z.mt!=null || z.mx!=null);
   if(!v.name) fehler.push('Gib der Vorlage einen Namen.');
   else if(ausVorlagen().some(x=>x.id!==v.id && x.name.toLowerCase()===v.name.toLowerCase())) fehler.push(`Es gibt schon eine Vorlage „${v.name}“.`);
