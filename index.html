@@ -1175,6 +1175,9 @@ const zeitTxt = iso => iso ? new Date(iso).toLocaleString('de-DE',{dateStyle:'sh
 
 /* ---- Datendatei (Chrome/Edge am Computer: direkt schreiben) ---- */
 let dateiNochmal=false;
+// Stände, die diese App selbst in die Datei geschrieben hat – solche Stände sind nie eine „Änderung von woanders“
+const eigeneStaende=new Set();
+function eigenerStand(s){ if(s){ eigeneStaende.add(s); if(eigeneStaende.size>200) eigeneStaende.delete(eigeneStaende.values().next().value); } }
 async function dateiSchreiben(erzwingen){
   if(!dateiHandle || !dateiOk) return;
   if(dateiBeschaeftigt){ dateiNochmal=true; return; }  // läuft gerade → danach noch einmal speichern
@@ -1184,12 +1187,12 @@ async function dateiSchreiben(erzwingen){
       const ext=await leseDatenDatei(await (await dateiHandle.getFile()).text(), dateiHandle.name);
       if(ext.gesperrt){ dateiBeschaeftigt=false; setzeDateiFehler('gesperrt'); return; }
       const extStand = ext.daten && ext.daten.geaendert;
-      if(extStand && D.dateiStand && extStand!==D.dateiStand){ dateiBeschaeftigt=false; await konflikt(ext.daten); return; }
+      if(extStand && D.dateiStand && extStand!==D.dateiStand && !eigeneStaende.has(extStand)){ dateiBeschaeftigt=false; await konflikt(ext.daten); return; }
     }
     // Stand merken, BEVOR geschrieben wird: Änderungen während des Speicherns gehören nicht zu diesem Stand
     const stand=D.geaendert;
     const text=await datenDateiText(); const w=await dateiHandle.createWritable(); await w.write(text); await w.close();
-    D.dateiStand=stand; if(D.geaendert!==stand) dateiNochmal=true;
+    D.dateiStand=stand; eigenerStand(stand); if(D.geaendert!==stand) dateiNochmal=true;
     D.letzteSicherung=new Date().toISOString();
     const warFehler=!!dateiFehler; dateiFehlerWeg();
     setStatus(`✓ Gespeichert in ${dateiHandle.name}`); pruefeHinweis();
@@ -1214,14 +1217,20 @@ async function konflikt(extDaten){
 // beim Start, beim Verbinden und wenn das Fenster wieder aktiv wird
 async function dateiAbgleich(){
   if(!dateiHandle || !dateiOk || dateiBeschaeftigt) return;
-  let ext;
-  try{ ext=await leseDatenDatei(await (await dateiHandle.getFile()).text(), dateiHandle.name); }catch(e){ setzeDateiFehler('lesen', e.message||e); return; }
+  // Während des Lesens darf nicht gleichzeitig gespeichert werden – sonst wird der eben gelesene (ältere) eigene Stand
+  // mit dem neu geschriebenen verglichen und fälschlich als Änderung von einem anderen Gerät gemeldet.
+  dateiBeschaeftigt=true;
+  let ext, nochmal;
+  try{ ext=await leseDatenDatei(await (await dateiHandle.getFile()).text(), dateiHandle.name); }
+  catch(e){ ext={lesefehler:e}; }
+  finally{ dateiBeschaeftigt=false; nochmal=dateiNochmal; dateiNochmal=false; }
+  if(ext.lesefehler){ setzeDateiFehler('lesen', ext.lesefehler.message||ext.lesefehler); return; }
   if(ext.gesperrt){ setzeDateiFehler('gesperrt'); return; }
   if(ext.fehler){ setzeDateiFehler('unlesbar', ext.fehler); return dialog('Datei nicht lesbar', `„${dateiHandle.name}“: ${ext.fehler}\n\nIn diese Datei wird nichts geschrieben. Deine Daten auf diesem Gerät sind nicht betroffen. Wähle über die rote Leiste oben die richtige Datendatei (Notenliste_Daten.json).`); }
   if(ext.leer){ await dateiSchreiben(true); return; }
   const extStand=ext.daten.geaendert, lokalGeaendert = D.geaendert && D.geaendert!==D.dateiStand;
   if(dateiFehler) dateiFehlerWeg();
-  if(extStand===D.dateiStand){ if(lokalGeaendert) await dateiSchreiben(true); else { setStatus(`✓ Gespeichert in ${dateiHandle.name}`); pruefeHinweis(); } return; }
+  if(extStand===D.dateiStand || eigeneStaende.has(extStand)){ if(lokalGeaendert || nochmal || extStand!==D.dateiStand) await dateiSchreiben(true); else { setStatus(`✓ Gespeichert in ${dateiHandle.name}`); pruefeHinweis(); } return; }
   if(!lokalGeaendert || !hatDaten(D)){ datenUebernehmen(ext.daten); await kvSet('daten',D); setStatus(`✓ Gespeichert in ${dateiHandle.name}`); if(D.dateiStand) toast('Aktueller Stand aus der Datei geladen.'); return; }
   if(!D.dateiStand){
     const a=await dialog('Welche Daten verwenden?', `Die Datei „${dateiHandle.name}“ enthält bereits Daten (Stand ${zeitTxt(extStand)}). Auch auf diesem Gerät sind Daten vorhanden (Stand ${zeitTxt(D.geaendert)}).`,
@@ -1475,10 +1484,12 @@ function nwSchueler(k,v){
 
 /* ================= Neuerungen (Changelog) ================= */
 // Bei jeder neuen Version: APP_VERSION erhöhen (gleiche Zahl wie in sw.js) und oben einen Eintrag ergänzen.
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 // Anzeige als 0.x, solange es keine endgültige Version 1.0 gibt
 const versionText = v => '0.'+v;
 const NEUERUNGEN = [
+  {v:43, datum:'16.12.2026', punkte:[
+    'Fehler behoben: Beim Tippen längerer Texte (z. B. im Referatsbogen) meldete die App manchmal „Datei wurde woanders geändert“, obwohl nur auf diesem Gerät gearbeitet wurde. Ursache war ein zeitgleiches Lesen und Speichern der Datendatei, wenn das Fenster den Fokus zurückbekam. Die App erkennt ihre eigenen Speicherstände jetzt zuverlässig.']},
   {v:42, datum:'09.12.2026', punkte:[
     'Referatsbögen und Ausfrage-Vorlagen können jetzt zusätzlich auf Jahrgangsstufen beschränkt werden (11, 12 und/oder 13). Die Stufe des Kurses ergibt sich aus dem Klassennamen, z. B. 12 bei „12S1“.',
     'Sind Kategorie und Jahrgangsstufe gesetzt, muss beides passen. Ohne Angabe gilt die Vorlage wie bisher überall.']},
