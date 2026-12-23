@@ -885,6 +885,10 @@ function nativHandle(name){ return { name, kind:'file', nativ:true,
   isSameEntry: async h=> !!h && h.name===name,
   getFile: async()=>{ const t=await nativ('lesen'); return { text: async()=>t||'' }; },
   createWritable: async()=>{ let puffer=''; return { write: async t=>{ puffer += (typeof t==='string') ? t : await new Response(t).text(); }, close: async()=>{ await nativ('schreiben',{text:puffer}); }, abort: async()=>{} }; } }; }
+// Mac-App: meldet ihre Fähigkeiten (z. B. Touch ID); die iPad-Hülle kennt das nicht → null
+let NATIV_INFO=null;
+async function nativInfoLaden(){ if(!NATIV) return; try{ NATIV_INFO=await Promise.race([nativ('faehig'), new Promise(r=>setTimeout(()=>r(null),1500))]); }catch(e){ NATIV_INFO=null; } }
+const NATIV_MAC = () => !!(NATIV_INFO && NATIV_INFO.mac);
 const FS_DATEI = NATIV || ('showSaveFilePicker' in window && 'showOpenFilePicker' in window);
 let dateiHandle=null, dateiOk=false, dateiBeschaeftigt=false;
 // Probleme mit der Datendatei bzw. dem Browser-Speicher (für Warnhinweise)
@@ -920,7 +924,7 @@ const PASSKEY_OK = !NATIV && !!window.isSecureContext && !!window.PublicKeyCrede
 const kryptoMeta = () => ({ id:KR.id, slots:KR.slots, stand:KR.stand });
 async function kryptoMetaSpeichern(neuerStand){ if(neuerStand) KR.stand=new Date().toISOString(); await kvPut('krypto', KR.id ? kryptoMeta() : null); }
 async function dekImport(roh){ return crypto.subtle.importKey('raw', roh, {name:'AES-GCM'}, false, ['encrypt','decrypt']); }
-async function kryptoSetzen(roh, id, slots, stand){ KR.key=await dekImport(roh); KR.roh=roh; KR.id=id; KR.slots=slots||[]; KR.stand=stand||null; }
+async function kryptoSetzen(roh, id, slots, stand){ KR.key=await dekImport(roh); KR.roh=roh; KR.id=id; KR.slots=slots||[]; KR.stand=stand||null;  if(touchIdMoeglich()) touchIdStatus(id).catch(()=>{}); }
 function kryptoZuruecksetzen(){ KR.roh=null; KR.key=null; KR.id=null; KR.slots=[]; KR.stand=null; }
 
 async function kekAusPasswort(pw, salt, runden){
@@ -979,24 +983,61 @@ const passkeyFehler = e => e && (e.name==='NotAllowedError' || e.name==='AbortEr
 async function entsperrDialog(meta, opt){
   opt=opt||{};
   const hatPw=meta.slots.some(s=>s.art==='passwort'), hatPk=PASSKEY_OK && meta.slots.some(s=>s.art==='passkey');
+  const hatTid=await touchIdStatus(meta.id);
   let fehler='';
+  if(hatTid){ try{ return await touchIdEntsperren(meta); }catch(e){ if(!/abgebrochen/i.test(e.message)) fehler=e.message; } }
   for(;;){
     const kn=[];
     if(opt.abbrechbar) kn.push({t:'Abbrechen', w:false});
     if(opt.reset) kn.push({t:'Zurücksetzen …', w:'reset', d:true});
     if(hatPk) kn.push({t:'🔑 Passkey / Schlüssel', w:'passkey', p:!hatPw});
+    if(TID_AKTIV) kn.push({t:'👆 Touch ID', w:'touchid'});
     if(hatPw) kn.push({t:'Entsperren', w:'pw', p:true});
-    const text=(opt.text||'Die Daten sind verschlüsselt.')+(hatPk?' Du kannst dein Passwort oder einen Passkey bzw. Sicherheitsschlüssel verwenden.':'')+(fehler?`\n\n⚠ ${fehler}`:'');
+    const text=(opt.text||'Die Daten sind verschlüsselt.')+(hatPk?' Du kannst dein Passwort oder einen Passkey bzw. Sicherheitsschlüssel verwenden.':'')+(TID_AKTIV?' Oder entsperre mit Touch ID.':'')+(fehler?`\n\n⚠ ${fehler}`:'');
     const f=await dialog(opt.titel||'Notenliste entsperren', text, kn,
       hatPw ? `<form class="formular" autocomplete="on" onsubmit="return false">${PW_NUTZER}<input type="password" name="password" id="nlPasswort" data-f="pw" autocomplete="current-password" placeholder="Passwort"></form>` : '<span></span>');
     if(!f){ if(opt.abbrechbar) return null; continue; }
     if(f._knopf==='reset') return 'reset';
+    if(f._knopf==='touchid'){ try{ return await touchIdEntsperren(meta); }catch(e){ fehler=/abgebrochen/i.test(e.message)?'':e.message; } continue; }
     if(f._knopf==='passkey'){ try{ return await passkeyEntsperren(meta); }catch(e){ fehler=passkeyFehler(e); } continue; }
     if(!f.pw){ fehler='Bitte das Passwort eingeben.'; continue; }
     setStatus('Prüfe Passwort …');
     try{ const r=await passwortEntsperren(meta, f.pw); setStatus(''); return r; }catch(e){ setStatus(''); fehler=e.message; }
   }
 }
+/* ---- Mac-App: Entsperren mit Touch ID (Schlüssel im macOS-Schlüsselbund, nur auf diesem Mac) ---- */
+const TID_PRUEF='notenliste-touchid-pruef';
+let TID_AKTIV=false;
+const tidLesen = () => { try{ return JSON.parse(localStorage.getItem(TID_PRUEF)||'null'); }catch(e){ return null; } };
+const tidSchreiben = v => { try{ if(v) localStorage.setItem(TID_PRUEF, JSON.stringify(v)); else localStorage.removeItem(TID_PRUEF); }catch(e){} };
+function touchIdMoeglich(){ return NATIV_MAC() && !!NATIV_INFO.schluesselbund; }
+async function touchIdStatus(id){ TID_AKTIV=false; if(!touchIdMoeglich() || !id) return false;
+  try{ const p=tidLesen(); TID_AKTIV = !!(p && p.id===id) && !!(await nativ('schluesselHat',{id})); }catch(e){ TID_AKTIV=false; } return TID_AKTIV; }
+async function touchIdPruefwert(roh, id){ const iv=zufall(12); const k=await dekImport(roh);
+  return {id, iv:b64(iv), wert:b64(await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData:enc('touchid:'+id)}, k, enc('notenliste')))}; }
+async function touchIdEntsperren(meta){
+  const b=await nativ('schluesselHolen',{id:meta.id, grund:'die Notenliste zu entsperren'});
+  if(!b) throw new Error('Abgebrochen.');
+  const roh=unb64(b), p=tidLesen();
+  try{ if(!p || p.id!==meta.id) throw 0; await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(p.iv), additionalData:enc('touchid:'+meta.id)}, await dekImport(roh), unb64(p.wert)); }
+  catch(e){ await touchIdLoeschen(); throw new Error('Der gespeicherte Schlüssel passt nicht mehr. Bitte mit dem Passwort entsperren und Touch ID neu einschalten.'); }
+  return roh;
+}
+async function touchIdEinschalten(){
+  if(!KR.roh) return;
+  try{ await nativ('schluesselSpeichern',{id:KR.id, wert:b64(KR.roh), grund:'das Entsperren der Notenliste mit Touch ID einzuschalten'}); }
+  catch(e){ if(!/abgebrochen/i.test(e.message)) dialog('Touch ID nicht eingeschaltet', String(e.message||e)); return; }
+  tidSchreiben(await touchIdPruefwert(KR.roh, KR.id)); TID_AKTIV=true; zeigeDaten(); toast('Touch ID ist eingeschaltet.');
+}
+async function touchIdLoeschen(){ try{ await nativ('schluesselLoeschen',{}); }catch(e){} tidSchreiben(null); TID_AKTIV=false; }
+async function touchIdAusschalten(){ await touchIdLoeschen(); zeigeDaten(); toast('Touch ID ist ausgeschaltet. Entsperren nur noch mit dem Passwort.'); }
+// Mac-App: vor dem Beenden noch ausstehende Änderungen in die Datei schreiben; true = es bleibt etwas ungespeichert
+window.__nativVorBeenden = async()=>{
+  try{ if(dateiOk && D.geaendert && D.geaendert!==D.dateiStand){ clearTimeout(speicherTimer); clearTimeout(dateiTimer); try{ await kvSet('daten',D); }catch(e){} await dateiSchreiben(); } }catch(e){}
+  for(let i=0;i<40 && dateiBeschaeftigt;i++) await new Promise(r=>setTimeout(r,100));
+  const offen = D.geaendert && D.geaendert!==D.dateiStand && hatDaten(D);
+  return !!(dateiBeschaeftigt || lokalFehler || (offen && FS_DATEI));
+};
 let entsperrLaeuft=null;
 function entsperrenEinmal(meta, opt){ if(!entsperrLaeuft) entsperrLaeuft=entsperrDialog(meta, opt).finally(()=>{ entsperrLaeuft=null; }); return entsperrLaeuft; }
 
@@ -1007,7 +1048,7 @@ async function startEntsperren(meta, g){
     const r=await entsperrDialog(meta, {reset:true, text:'Die Noten sind verschlüsselt. Bitte entsperre die Notenliste.'});
     if(r==='reset'){
       if(await frage('Notenliste auf diesem Gerät zurücksetzen?','Die verschlüsselten Daten in diesem Browser werden gelöscht. Deine Datendatei (z. B. in OneDrive oder auf der NAS) bleibt erhalten – zum Öffnen brauchst du aber ebenfalls das Passwort oder einen Passkey.','Löschen','Zurück',true)){
-        kryptoZuruecksetzen(); await kvPut('daten', null); await kvPut('krypto', null); return null; }
+        kryptoZuruecksetzen(); await touchIdLoeschen(); await kvPut('daten', null); await kvPut('krypto', null); return null; }
       continue;
     }
     await kryptoSetzen(r, meta.id, meta.slots, meta.stand);
@@ -1052,7 +1093,7 @@ async function kryptoEinrichten(){
   KR.slots=[await passwortSlot(f.pw1)];
   await kryptoMetaSpeichern(true);
   geaendert(); zeigeDaten();
-  await dialog('Verschlüsselung aktiv', (dateiHandle?`„${dateiHandle.name}“ wird gleich verschlüsselt gespeichert. `:'')+'Ältere Kopien und Sicherungen, die vorher entstanden sind, bleiben unverschlüsselt – lösche sie am besten.'+(PASSKEY_OK?'\n\nTipp: Füge einen Passkey oder Sicherheitsschlüssel hinzu, dann entsperrst du mit Face ID, Touch ID, Windows Hello oder YubiKey.':''));
+  await dialog('Verschlüsselung aktiv', (dateiHandle?`„${dateiHandle.name}“ wird gleich verschlüsselt gespeichert. `:'')+'Ältere Kopien und Sicherungen, die vorher entstanden sind, bleiben unverschlüsselt – lösche sie am besten.'+(touchIdMoeglich()?'\n\nTipp: In der Mac-App kannst du unter „Verschlüsselung“ zusätzlich „Mit Touch ID entsperren“ einschalten.':'')+(PASSKEY_OK?'\n\nTipp: Füge einen Passkey oder Sicherheitsschlüssel hinzu, dann entsperrst du mit Face ID, Touch ID, Windows Hello oder YubiKey.':''));
 }
 async function kryptoPasswort(){
   const f=await dialog('Passwort ändern','Das neue Passwort gilt ab dem nächsten Speichern auch für die Datendatei. Ältere Kopien und Sicherungen lassen sich weiterhin mit dem alten Passwort öffnen.',
@@ -1108,7 +1149,7 @@ async function passkeyEntfernen(credId){
 }
 async function kryptoAus(){
   if(!(await frage('Verschlüsselung ausschalten?','Datendatei, Sicherungen und der Speicher in diesem Browser werden danach wieder unverschlüsselt gespeichert. Die Schülerdaten sind dann für jeden lesbar, der die Datei bekommt.','Ausschalten','Abbrechen',true))) return;
-  kryptoZuruecksetzen(); await kryptoMetaSpeichern(false); geaendert(); zeigeDaten(); toast('Verschlüsselung ausgeschaltet.');
+  kryptoZuruecksetzen(); await touchIdLoeschen(); await kryptoMetaSpeichern(false); geaendert(); zeigeDaten(); toast('Verschlüsselung ausgeschaltet.');
 }
 function kryptoKarte(){
   if(!KR.id) return `<div class="karte"><h2>Verschlüsselung</h2>
@@ -1117,10 +1158,12 @@ function kryptoKarte(){
   const pks=KR.slots.filter(s=>s.art==='passkey');
   return `<div class="karte"><h2>Verschlüsselung</h2>
     <p><span style="color:var(--ok)">✓ Aktiv.</span> Datendatei, Kopien, tägliche Sicherungen und der Speicher in diesem Browser sind verschlüsselt (AES-256).</p>
-    <p><b>Entsperren mit:</b> Passwort${pks.length?'':' (noch kein Passkey)'}</p>
+    <p><b>Entsperren mit:</b> Passwort${TID_AKTIV?', Touch ID (dieser Mac)':''}${pks.length||!PASSKEY_OK?'':' (noch kein Passkey)'}</p>
     ${pks.length?`<ul style="margin:4px 0 8px">${pks.map(s=>`<li>🔑 ${esc(s.name)} <button class="link klein" data-pkweg="${esc(s.credId)}">entfernen</button></li>`).join('')}</ul>`:''}
     <div class="zeile"><button data-aktion="kryptoPasswort">Passwort ändern …</button>${PASSKEY_OK?'<button data-aktion="passkeyNeu">+ Passkey / Sicherheitsschlüssel …</button>':''}<button class="link klein" data-aktion="kryptoAus">Verschlüsselung ausschalten …</button></div>
-    <p class="klein">${PASSKEY_OK?'Passkeys (Face ID, Touch ID, Windows Hello) und Sicherheitsschlüssel wie YubiKey gelten nur für diese Web-Adresse. Das Passwort funktioniert immer.':'Passkeys und Sicherheitsschlüssel gehen nur, wenn die Notenliste über eine https-Adresse geöffnet wird (z. B. GitHub Pages) – nicht in der iPad-App und nicht als lokale Datei.'}</p></div>`;
+    ${touchIdMoeglich()?`<div class="zeile" style="margin-top:8px">${TID_AKTIV?'<span style="color:var(--ok)">👆 Touch ID ist eingeschaltet.</span> <button class="klein" data-aktion="touchIdAusschalten">Ausschalten</button>':'<button data-aktion="touchIdEinschalten">👆 Mit Touch ID entsperren …</button>'}</div>
+    <p class="klein">Touch ID gilt nur in der Mac-App auf diesem Mac. Der Schlüssel liegt geschützt im macOS-Schlüsselbund und wird erst nach Touch ID (oder deinem Mac-Passwort) freigegeben. Das Passwort der Notenliste funktioniert weiterhin überall.</p>`:''}
+    <p class="klein">${PASSKEY_OK?'Passkeys (Face ID, Touch ID, Windows Hello) und Sicherheitsschlüssel wie YubiKey gelten nur für diese Web-Adresse. Das Passwort funktioniert immer.':'Passkeys und Sicherheitsschlüssel gehen nur, wenn die Notenliste über eine https-Adresse geöffnet wird (z. B. GitHub Pages) – nicht in der App für iPad/Mac und nicht als lokale Datei.'}</p></div>`;
 }
 
 function geaendert(){
@@ -4117,7 +4160,7 @@ async function drucken(html, opt){
   if(opt && opt.hoch){ st=document.createElement('style'); st.textContent='@media print{@page{size:A4 portrait;margin:12mm}}'; document.head.appendChild(st); window.addEventListener('afterprint', ()=>{ st.remove(); }, {once:true}); setTimeout(()=>{ if(st.isConnected) st.remove(); }, 60000); }
   return druckenEigentlich(html, st);
 }
-async function druckenEigentlich(html, st){ $('druck').innerHTML=html; if(NATIV){ const h=document.documentElement; h.removeAttribute('data-dunkel'); h.setAttribute('data-design','petrol'); document.body.classList.add('druckmodus'); try{ await nativ('drucken'); }catch(e){} document.body.classList.remove('druckmodus'); designAnwenden(); if(st) st.remove(); return; } window.print(); }
+async function druckenEigentlich(html, st){ $('druck').innerHTML=html; if(NATIV){ const h=document.documentElement; h.removeAttribute('data-dunkel'); h.setAttribute('data-design','petrol'); document.body.classList.add('druckmodus'); if(NATIV_MAC()) $('druck').style.padding='0'; try{ await nativ('drucken',{hoch:!!st}); }catch(e){} document.body.classList.remove('druckmodus'); $('druck').style.padding=''; designAnwenden(); if(st) st.remove(); return; } window.print(); }
 function druckKopf(titel){ const k=kurs(); return druckLogo()+`<h1>${esc(titel)}</h1><div class="sub">Klasse ${esc(k.klasse)} · ${esc(k.fach)} · Schuljahr ${esc(k.schuljahr||'')} · Lehrkraft ${esc(k.lehrkraft||D.lehrkraft||'')} · Stand ${new Date().toLocaleDateString('de-DE')}</div><div class="logoEnde"></div>`; }
 function druckUebersicht(){
   const t=$('tabUebersicht').cloneNode(true);
@@ -4151,7 +4194,7 @@ function druckNachweis(){
 
 /* ================= Aktionen ================= */
 const AKTIONEN = {
-  kryptoEinrichten, kryptoPasswort, passkeyNeu, kryptoAus,
+  kryptoEinrichten, kryptoPasswort, passkeyNeu, kryptoAus, touchIdEinschalten, touchIdAusschalten,
   kiTesten, kiModelleLaden, schulLogoWaehlen, schulLogoEntfernen: ()=>{ if(SCHUL_ENTWURF){ delete SCHUL_ENTWURF.logo; delete SCHUL_ENTWURF.lb; delete SCHUL_ENTWURF.lh; schuleNeuZeichnen(); } }, schuleSpeichern, schuleAendern: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=true; zeigeDaten(); }, schuleAbbrechen: ()=>{ SCHUL_ENTWURF=null; A.schuleAendern=false; zeigeDaten(); },
   paketLaden, kursNeu, ordnerWaehlen, ordnerFreigeben, dateiNeu, dateiOeffnen, dateiTrennen, kopieHerunterladen, dateiErneutVerbinden,
   dateiSpeichern: ()=>dateiSpeichernManuell(),
@@ -4221,6 +4264,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   }).catch(e=>console.warn('SW',e));
 }
 (async()=>{
+  await nativInfoLaden();
   try{ let g=await kvGet('daten'); const m=await kvGet('krypto'); if(m && m.id) g=await startEntsperren(m, g); if(g && g.version) D=Object.assign(LEER(), g); }catch(e){ lokalFehler=String(e.message||e); dialog('Speicher nicht verfügbar', 'Dieser Browser erlaubt kein Speichern (z. B. privates Fenster). Noten gehen beim Schließen verloren.\n\n'+(e.message||e)); }
   try{ const h=await kvGet('ordner'); if(h && h.queryPermission) ordnerHandle=h; }catch(e){}
   try{ const h=await kvGet('datei'); if(h && h.nativ && NATIV){ const name=await nativ('info'); if(name) dateiHandle=nativHandle(name); } else if(h && h.queryPermission) dateiHandle=h; }catch(e){}
