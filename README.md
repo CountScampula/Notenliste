@@ -10,6 +10,11 @@ Anleitung für Windows, Mac und iPad: `install/index.html` (online unter `https:
 Für Windows liegt dort `Notenliste-Installationshilfe.zip` mit `Notenliste-installieren.cmd`: Das Skript sucht einen Chromium-Browser (Edge, Chrome, Brave, Vivaldi, Chromium), öffnet die Notenliste zum Installieren oder legt Verknüpfungen im App-Modus (`--app=`) auf Desktop und im Startmenü an. Keine Administratorrechte nötig.
 Nach einer Änderung an `install/Notenliste-installieren.cmd` die ZIP-Datei neu packen (cmd, notenliste.ico, LIESMICH.txt).
 
+## Mac-App (`mac/`)
+Native Hülle (Swift, WKWebView) um die Web-App: lädt `https://countscampula.github.io/Notenliste/` (Updates automatisch, offline mit zuletzt geladener Version), speichert die Datendatei direkt, druckt, lädt in den Downloads-Ordner und entsperrt mit **Touch ID** (Datenschlüssel im macOS-Schlüsselbund, nur auf diesem Mac).
+Bauen auf einem Mac mit Xcode oder den Command Line Tools: `./mac/build.sh` → `mac/build/Notenliste-Mac.dmg`. GitHub Actions baut sie bei Änderungen in `mac/` automatisch (Workflow „Mac-App bauen“) und stellt sie auf `main` unter Releases → `mac-app` bereit.
+Die App ist nicht von Apple beglaubigt: Beim ersten Start unter Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“ wählen.
+
 ## Verschlüsselung
 Unter „Daten & Einstellungen → Verschlüsselung“ lässt sich die Datendatei mit einem Passwort verschlüsseln (AES-256-GCM, Schlüssel aus dem Passwort per PBKDF2-SHA-256 mit 600.000 Durchläufen). Verschlüsselt werden Datendatei, Kopien, tägliche Sicherungen und der Speicher im Browser; beim Start fragt die App nach dem Passwort.
 
