@@ -1012,11 +1012,11 @@ const tidLesen = () => { try{ return JSON.parse(localStorage.getItem(TID_PRUEF)|
 const tidSchreiben = v => { try{ if(v) localStorage.setItem(TID_PRUEF, JSON.stringify(v)); else localStorage.removeItem(TID_PRUEF); }catch(e){} };
 function touchIdMoeglich(){ return NATIV_MAC() && !!NATIV_INFO.schluesselbund; }
 async function touchIdStatus(id){ TID_AKTIV=false; if(!touchIdMoeglich() || !id) return false;
-  try{ const p=tidLesen(); TID_AKTIV = !!(p && p.id===id) && !!(await nativ('schluesselHat',{id})); }catch(e){ TID_AKTIV=false; } return TID_AKTIV; }
+  try{ const p=tidLesen(); TID_AKTIV = !!(p && p.id===id) && !!(await nativ('schluesselHat',{kid:id})); }catch(e){ TID_AKTIV=false; } return TID_AKTIV; }
 async function touchIdPruefwert(roh, id){ const iv=zufall(12); const k=await dekImport(roh);
   return {id, iv:b64(iv), wert:b64(await crypto.subtle.encrypt({name:'AES-GCM', iv, additionalData:enc('touchid:'+id)}, k, enc('notenliste')))}; }
 async function touchIdEntsperren(meta){
-  const b=await nativ('schluesselHolen',{id:meta.id, grund:'die Notenliste zu entsperren'});
+  const b=await nativ('schluesselHolen',{kid:meta.id, grund:'die Notenliste zu entsperren'});
   if(!b) throw new Error('Abgebrochen.');
   const roh=unb64(b), p=tidLesen();
   try{ if(!p || p.id!==meta.id) throw 0; await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(p.iv), additionalData:enc('touchid:'+meta.id)}, await dekImport(roh), unb64(p.wert)); }
@@ -1025,7 +1025,7 @@ async function touchIdEntsperren(meta){
 }
 async function touchIdEinschalten(){
   if(!KR.roh) return;
-  try{ await nativ('schluesselSpeichern',{id:KR.id, wert:b64(KR.roh), grund:'das Entsperren der Notenliste mit Touch ID einzuschalten'}); }
+  try{ await nativ('schluesselSpeichern',{kid:KR.id, wert:b64(KR.roh), grund:'das Entsperren der Notenliste mit Touch ID einzuschalten'}); }
   catch(e){ if(!/abgebrochen/i.test(e.message)) dialog('Touch ID nicht eingeschaltet', String(e.message||e)); return; }
   tidSchreiben(await touchIdPruefwert(KR.roh, KR.id)); TID_AKTIV=true; zeigeDaten(); toast('Touch ID ist eingeschaltet.');
 }

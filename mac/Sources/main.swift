@@ -393,17 +393,17 @@ final class Hauptfenster: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
             drucken(hoch: (d["hoch"] as? Bool) ?? false) { antwort(nil, true) }
 
         case "schluesselHat":
-            antwort(nil, Schluesselbund.hat(d["id"] as? String ?? ""))
+            antwort(nil, Schluesselbund.hat(d["kid"] as? String ?? ""))
 
         case "schluesselSpeichern":
-            guard let sid = d["id"] as? String, let b = d["wert"] as? String, let wert = Data(base64Encoded: b) else { antwort("Ungültige Angaben.", nil); return }
+            guard let sid = d["kid"] as? String, let b = d["wert"] as? String, let wert = Data(base64Encoded: b) else { antwort("Ungültige Angaben.", nil); return }
             Schluesselbund.bestaetigen((d["grund"] as? String) ?? "das Entsperren mit Touch ID einzuschalten") { f in
                 if let f = f { antwort(f, nil); return }
                 if let f = Schluesselbund.speichern(sid, wert) { antwort(f, nil) } else { antwort(nil, true) }
             }
 
         case "schluesselHolen":
-            let sid = d["id"] as? String ?? ""
+            let sid = d["kid"] as? String ?? ""
             guard Schluesselbund.hat(sid) else { antwort("Für diese Notenliste ist auf diesem Mac kein Touch-ID-Schlüssel gespeichert.", nil); return }
             Schluesselbund.bestaetigen((d["grund"] as? String) ?? "die Notenliste zu entsperren") { f in
                 if let f = f { antwort(f, nil); return }
